@@ -33,11 +33,19 @@ class ScheduleStore(context: Context) {
     private val prefs = context.getSharedPreferences("lesson_widget", Context.MODE_PRIVATE)
 
     init {
-        // При первом запуске заполняем готовым расписанием 6М
-        if (!prefs.getBoolean("seeded", false)) {
+        val v = prefs.getInt("seed_v", if (prefs.getBoolean("seeded", false)) 1 else 0)
+        if (v == 0) {
+            // первый запуск: готовое расписание 6М
             if (loadLessons().isEmpty()) saveLessons(DefaultSchedule.lessons())
-            prefs.edit().putBoolean("seeded", true).apply()
+        } else if (v == 1) {
+            // версия 1.2: в среду добавлен 7-й урок
+            val list = loadLessons()
+            if (list.isNotEmpty() && list.none { it.id == DefaultSchedule.WED7_ID }) {
+                saveLessons(list + DefaultSchedule.wed7())
+            }
         }
+        prefs.edit().putInt("seed_v", 2).putBoolean("seeded", true).apply()
+        ensureSubjectColors(loadLessons())
     }
 
     var widgetColor: Int
@@ -57,6 +65,75 @@ class ScheduleStore(context: Context) {
     var snow: Boolean
         get() = prefs.getBoolean("snow", true)
         set(v) = prefs.edit().putBoolean("snow", v).apply()
+
+    /** Свой цвет виджета для каждого урока. */
+    var perSubject: Boolean
+        get() = prefs.getBoolean("per_subject", true)
+        set(v) = prefs.edit().putBoolean("per_subject", v).apply()
+
+    /** «Жидкое стекло» в приложении и на виджете. */
+    var liquid: Boolean
+        get() = prefs.getBoolean("liquid", true)
+        set(v) = prefs.edit().putBoolean("liquid", v).apply()
+
+    /** Прозрачность стекла в приложении, 10..60 (%). */
+    var glassUi: Int
+        get() = prefs.getInt("glass_ui", 28)
+        set(v) = prefs.edit().putInt("glass_ui", v.coerceIn(10, 60)).apply()
+
+    fun subjectColors(): Map<String, Int> {
+        val raw = prefs.getString("subject_colors", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            o.keys().asSequence().associateWith { o.getInt(it) }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveSubjectColors(m: Map<String, Int>) {
+        val o = JSONObject()
+        m.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("subject_colors", o.toString()).apply()
+    }
+
+    fun setSubjectColor(subject: String, color: Int) {
+        saveSubjectColors(subjectColors() + (subject to color))
+    }
+
+    fun clearSubjectColor(subject: String, lessons: List<Lesson>) {
+        saveSubjectColors(subjectColors() - subject)
+        ensureSubjectColors(lessons)
+    }
+
+    private fun baseHue(): Float {
+        val a = FloatArray(3)
+        android.graphics.Color.colorToHSV(widgetColor, a)
+        return a[0]
+    }
+
+    /** Предметам без цвета подбирается цвет автоматически (и запоминается). */
+    fun ensureSubjectColors(lessons: List<Lesson>) {
+        val m = subjectColors().toMutableMap()
+        var changed = false
+        for (s in lessons.map { it.subject }.distinct()) {
+            if (s !in m) {
+                m[s] = AutoPalettes.ALL[0].gen(m.size, baseHue())
+                changed = true
+            }
+        }
+        if (changed) saveSubjectColors(m)
+    }
+
+    /** Раскрасить все предметы выбранным набором. */
+    fun applyPalette(index: Int, lessons: List<Lesson>) {
+        val m = subjectColors().toMutableMap()
+        val hue = baseHue()
+        lessons.map { it.subject }.distinct().forEachIndexed { i, s ->
+            m[s] = AutoPalettes.ALL[index].gen(i, hue)
+        }
+        saveSubjectColors(m)
+    }
 
     fun loadLessons(): List<Lesson> {
         val raw = prefs.getString("lessons", null) ?: return emptyList()
@@ -80,6 +157,7 @@ class ScheduleStore(context: Context) {
                 .put("start", it.startMin).put("end", it.endMin).put("room", it.room))
         }
         prefs.edit().putString("lessons", arr.toString()).apply()
+        ensureSubjectColors(list)
     }
 
     /** Резервная копия: расписание + оформление виджета. */
@@ -121,6 +199,11 @@ class ScheduleStore(context: Context) {
 
 /** Расписание 6М (по скриншотам из школьного приложения). */
 object DefaultSchedule {
+    const val WED7_ID = 1999L
+
+    /** Среда, 7 урок: математика в том же кабинете. */
+    fun wed7() = Lesson(WED7_ID, 3, "Математика", 790, 830, "307")
+
     private val slots = listOf(
         480 to 520,   // 08:00–08:40
         530 to 570,   // 08:50–09:30
@@ -164,6 +247,7 @@ object DefaultSchedule {
         add(3, 3, "История", "106")
         add(3, 4, "Музыка", "107")
         add(3, 5, "Английский язык", "408")
+        out += wed7()
 
         // Четверг
         add(4, 0, "Россия — мои горизонты", "217")
@@ -202,4 +286,22 @@ object ScheduleLogic {
         }
         return State(cur, null, 0)
     }
+}
+
+/** Наборы цветов для автоподборки. gen(номер предмета, оттенок акцента) → цвет. */
+class AutoPalette(val name: String, val gen: (Int, Float) -> Int)
+
+object AutoPalettes {
+    private fun hsv(h: Float, s: Float, v: Float): Int =
+        android.graphics.Color.HSVToColor(floatArrayOf(((h % 360f) + 360f) % 360f, s, v))
+
+    val ALL = listOf(
+        AutoPalette("Радуга") { i, b -> hsv(b + i * 137.5f, 0.60f, 0.75f) },
+        AutoPalette("Тёплая") { i, _ -> hsv(335f + (i * 37) % 80, 0.65f, 0.80f) },
+        AutoPalette("Холодная") { i, _ -> hsv(170f + (i * 43) % 100, 0.55f, 0.72f) },
+        AutoPalette("Пастель") { i, b -> hsv(b + i * 137.5f, 0.35f, 0.90f) },
+        AutoPalette("Вокруг моего цвета") { i, b ->
+            hsv(b + ((i % 7) - 3) * 14f, 0.50f + (i % 3) * 0.15f, 0.55f + (i % 4) * 0.08f)
+        }
+    )
 }

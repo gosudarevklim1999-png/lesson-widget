@@ -77,7 +77,9 @@ class LessonWidgetProvider : AppWidgetProvider() {
             val store = ScheduleStore(context)
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
-            val st = ScheduleLogic.compute(store.loadLessons(), now.dayOfWeek.value, nowMin)
+            val all = store.loadLessons()
+            store.ensureSubjectColors(all)
+            val st = ScheduleLogic.compute(all, now.dayOfWeek.value, nowMin)
             val cur = st.current
             val nxt = st.next
 
@@ -109,12 +111,16 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 time = "Добавьте уроки в приложении"
             }
 
-            val color = store.widgetColor
+            val shown = cur ?: nxt
+            val color = if (store.perSubject && shown != null)
+                store.subjectColors()[shown.subject] ?: store.widgetColor
+            else store.widgetColor
             val textColor = if (ColorUtils.calculateLuminance(color) > 0.5) 0xFF1B1B1B.toInt() else 0xFFFFFFFF.toInt()
 
             val v = RemoteViews(context.packageName, R.layout.widget_lesson)
             v.setInt(R.id.bg, "setColorFilter", color or 0xFF000000.toInt())
             v.setInt(R.id.bg, "setImageAlpha", store.glass * 255 / 100)
+            v.setViewVisibility(R.id.iv_glass, if (store.liquid) View.VISIBLE else View.GONE)
             v.setInt(R.id.iv_flake1, "setColorFilter", textColor)
             v.setInt(R.id.iv_flake2, "setColorFilter", textColor)
 
