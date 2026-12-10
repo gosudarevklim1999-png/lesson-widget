@@ -80,6 +80,8 @@ class LessonWidgetProvider : AppWidgetProvider() {
             val all = store.loadLessons()
             store.ensureSubjectColors(all)
             val st = ScheduleLogic.compute(all, now.dayOfWeek.value, nowMin)
+            val prev = all.filter { it.day == now.dayOfWeek.value && it.endMin <= nowMin }
+                .maxByOrNull { it.endMin }
             val cur = st.current
             val nxt = st.next
 
@@ -97,7 +99,10 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 then = if (nxt != null && st.nextDayOffset == 0)
                     "Дальше: ${nxt.subject}, ${fmt(nxt.startMin)}" else "Больше уроков сегодня нет"
             } else if (nxt != null) {
-                label = "СЛЕДУЮЩИЙ УРОК"
+                val onBreak = st.nextDayOffset == 0 && prev != null &&
+                    nxt.startMin - prev.endMin in 1..45
+                label = if (onBreak) "ПЕРЕМЕНА" else "СЛЕДУЮЩИЙ УРОК"
+                if (onBreak && prev != null) then = "Перемена ${fmt(prev.endMin)}–${fmt(nxt.startMin)}"
                 subject = nxt.subject
                 time = lessonTime(nxt)
                 left = when (st.nextDayOffset) {

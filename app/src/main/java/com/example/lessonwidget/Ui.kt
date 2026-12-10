@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
@@ -118,49 +119,53 @@ fun LessonTheme(accent: Color, content: @Composable () -> Unit) {
 
 // ───────────────────────── Жидкое стекло ─────────────────────────
 
-class GlassStyle(val liquid: Boolean, val alpha: Float, val accent: Color)
+class GlassStyle(val liquid: Boolean, val alpha: Float, val tint: Color)
 
-val LocalGlass = compositionLocalOf { GlassStyle(true, 0.28f, Color(0xFF7FD1E8)) }
+val LocalGlass = compositionLocalOf { GlassStyle(true, 0.28f, Color(0xFFBFD7EA)) }
 
-/** Блик сверху и светлая кромка — как у стеклянной плашки. */
-private fun Modifier.sheen(shape: Shape): Modifier = this
-    .drawBehind {
-        drawRect(
-            brush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
-                startY = 0f,
-                endY = size.height * 0.5f
-            ),
-            size = Size(size.width, size.height * 0.5f)
-        )
-    }
-    .border(
-        1.2.dp,
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.75f),
-                Color.White.copy(alpha = 0.08f),
-                Color.White.copy(alpha = 0.40f)
+/** Блик сверху и светлая кромка — как у стеклянной плашки. Цвета берутся из tint. */
+private fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
+    val light = lerp(tint, Color.White, 0.5f)
+    return this
+        .drawBehind {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(light.copy(alpha = 0.30f), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.5f
+                ),
+                size = Size(size.width, size.height * 0.5f)
             )
-        ),
-        shape
-    )
+        }
+        .border(
+            1.2.dp,
+            Brush.linearGradient(
+                listOf(
+                    light.copy(alpha = 0.80f),
+                    tint.copy(alpha = 0.10f),
+                    light.copy(alpha = 0.45f)
+                )
+            ),
+            shape
+        )
+}
 
+/** Стекло подкрашено под цвет фона. */
 fun Modifier.glass(shape: Shape, g: GlassStyle): Modifier {
-    if (!g.liquid) return this.clip(shape).background(Color.White.copy(alpha = g.alpha * 0.5f))
     val a = g.alpha
+    if (!g.liquid) return this.clip(shape).background(g.tint.copy(alpha = a * 0.6f))
     return this
         .clip(shape)
         .background(
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = (a * 0.9f).coerceAtMost(0.9f)),
-                    g.accent.copy(alpha = a * 0.35f),
-                    Color.White.copy(alpha = a * 0.25f)
+                    g.tint.copy(alpha = (a * 1.5f).coerceAtMost(0.85f)),
+                    g.tint.copy(alpha = a * 0.5f),
+                    g.tint.copy(alpha = a * 0.8f)
                 )
             )
         )
-        .sheen(shape)
+        .sheen(shape, g.tint)
 }
 
 @Composable
@@ -276,7 +281,7 @@ fun AppRoot() {
     )
     val theme = BG_THEMES[bg]
     val (top, bottom) = if (theme.auto) autoBg(accent) else theme.top to theme.bottom
-    val glassStyle = GlassStyle(liquid, glassUi, accentColor)
+    val glassStyle = GlassStyle(liquid, glassUi, lerp(bottom, Color.White, 0.5f))
 
     LessonTheme(accentColor) {
         CompositionLocalProvider(LocalGlass provides glassStyle) {
@@ -287,6 +292,7 @@ fun AppRoot() {
                 if (snow) SnowOverlay()
                 Scaffold(
                     containerColor = Color.Transparent,
+                    contentColor = Color.White,
                     bottomBar = {
                         NavigationBar(
                             modifier = Modifier.glass(
@@ -377,7 +383,13 @@ fun ScheduleScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (todays.isEmpty()) item { Text("В этот день уроков нет", color = Color.White.copy(alpha = 0.7f)) }
-            items(todays, key = { it.id }) { l ->
+            todays.forEachIndexed { idx, l ->
+                if (idx > 0) {
+                    val prev = todays[idx - 1]
+                    val gap = l.startMin - prev.endMin
+                    if (gap > 0) item(key = "break${l.id}") { BreakRow(gap, prev.endMin, l.startMin) }
+                }
+                item(key = l.id) {
                 GlassCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -395,6 +407,7 @@ fun ScheduleScreen(
                         }
                     }
                 }
+                }
             }
         }
         Button(
@@ -411,6 +424,30 @@ fun ScheduleScreen(
                 showAdd = false
             }
         )
+    }
+}
+
+private fun minutesWord(n: Int): String = when {
+    n % 100 in 11..14 -> "минут"
+    n % 10 == 1 -> "минуту"
+    n % 10 in 2..4 -> "минуты"
+    else -> "минут"
+}
+
+/** Строка между уроками: сколько длится перемена. */
+@Composable
+fun BreakRow(gap: Int, from: Int, to: Int) {
+    val title = if (gap <= 30) "Перемена" else "Перерыв"
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.Schedule, contentDescription = null,
+            modifier = Modifier.size(18.dp), tint = Color.White.copy(alpha = 0.7f))
+        Spacer(Modifier.width(8.dp))
+        Text("$title $gap ${minutesWord(gap)}", Modifier.weight(1f),
+            fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
+        Text("${fmt(from)}–${fmt(to)}", fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
     }
 }
 
@@ -813,7 +850,7 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 1.2 — открытый проект. Исходный код лежит на GitHub.",
+            Text("Lesson Widget 1.3 — открытый проект. Исходный код лежит на GitHub.",
                 color = Color.White.copy(alpha = 0.7f))
         }
     }
