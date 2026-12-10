@@ -90,14 +90,14 @@ class LessonWidgetProvider : AppWidgetProvider() {
             if (cur != null) {
                 label = "СЕЙЧАС"
                 subject = cur.subject
-                time = "${fmt(cur.startMin)} — ${fmt(cur.endMin)}"
+                time = lessonTime(cur)
                 left = "Закончится через ${duration(cur.endMin - nowMin)}"
                 then = if (nxt != null && st.nextDayOffset == 0)
                     "Дальше: ${nxt.subject}, ${fmt(nxt.startMin)}" else "Больше уроков сегодня нет"
             } else if (nxt != null) {
                 label = "СЛЕДУЮЩИЙ УРОК"
                 subject = nxt.subject
-                time = "${fmt(nxt.startMin)} — ${fmt(nxt.endMin)}"
+                time = lessonTime(nxt)
                 left = when (st.nextDayOffset) {
                     0 -> "Начнётся через ${duration(nxt.startMin - nowMin)}"
                     1 -> "Завтра"
@@ -115,6 +115,8 @@ class LessonWidgetProvider : AppWidgetProvider() {
             val v = RemoteViews(context.packageName, R.layout.widget_lesson)
             v.setInt(R.id.bg, "setColorFilter", color or 0xFF000000.toInt())
             v.setInt(R.id.bg, "setImageAlpha", store.glass * 255 / 100)
+            v.setInt(R.id.iv_flake1, "setColorFilter", textColor)
+            v.setInt(R.id.iv_flake2, "setColorFilter", textColor)
 
             fun text(viewId: Int, value: String) {
                 v.setTextViewText(viewId, value)

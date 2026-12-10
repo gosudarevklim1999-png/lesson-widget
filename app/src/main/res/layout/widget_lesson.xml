@@ -56,4 +56,24 @@
             android:maxLines="1"
             android:textSize="12sp" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/iv_flake1"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="10dp"
+        android:alpha="0.35"
+        android:src="@drawable/ic_snowflake" />
+
+    <ImageView
+        android:id="@+id/iv_flake2"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="10dp"
+        android:alpha="0.22"
+        android:src="@drawable/ic_snowflake" />
 </FrameLayout>
