@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Lesson Widget</string>
+    <string name="widget_description">Текущий и следующий урок на рабочем столе</string>
+</resources>
