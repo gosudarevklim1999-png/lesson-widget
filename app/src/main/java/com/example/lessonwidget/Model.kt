@@ -15,6 +15,11 @@ data class Lesson(
     val room: String = ""
 )
 
+sealed class ImportResult {
+    object Success : ImportResult()
+    data class Failure(val message: String) : ImportResult()
+}
+
 fun fmt(min: Int): String = "%02d:%02d".format(min / 60, min % 60)
 
 fun parseTime(s: String): Int? {
@@ -176,24 +181,67 @@ class ScheduleStore(context: Context) {
             .toString(2)
     }
 
-    fun importJson(text: String): Boolean = try {
+    fun importJson(text: String): ImportResult = try {
         val o = JSONObject(text)
         val arr = o.getJSONArray("lessons")
-        val list = (0 until arr.length()).mapNotNull { i ->
-            val j = arr.getJSONObject(i)
-            val st = parseTime(j.getString("start"))
-            val en = parseTime(j.getString("end"))
-            val d = j.getInt("day")
-            if (st == null || en == null || d !in 1..7 || en <= st) null
-            else Lesson(j.optLong("id", System.nanoTime() + i), d, j.getString("subject"),
-                st, en, j.optString("room", ""))
+
+        fun readLong(json: JSONObject, key: String): Long {
+            val value = json.get(key) as? Number
+                ?: throw IllegalArgumentException("$key должно быть целым числом")
+            return value.toString().toLongOrNull()
+                ?: throw IllegalArgumentException("$key должно быть целым числом")
         }
-        saveLessons(list)
-        if (o.has("widgetColor")) widgetColor = o.getInt("widgetColor")
-        if (o.has("glass")) glass = o.getInt("glass")
-        true
+
+        fun readInt(json: JSONObject, key: String): Int {
+            val value = readLong(json, key)
+            if (value !in Int.MIN_VALUE..Int.MAX_VALUE) {
+                throw IllegalArgumentException("$key имеет недопустимое значение")
+            }
+            return value.toInt()
+        }
+
+        val lessons = (0 until arr.length()).map { i ->
+            val j = arr.getJSONObject(i)
+            val startText = j.get("start") as? String
+                ?: throw IllegalArgumentException("начало урока должно быть текстом")
+            val endText = j.get("end") as? String
+                ?: throw IllegalArgumentException("окончание урока должно быть текстом")
+            val start = parseTime(startText)
+                ?: throw IllegalArgumentException("некорректное время начала")
+            val end = parseTime(endText)
+                ?: throw IllegalArgumentException("некорректное время окончания")
+            val day = readInt(j, "day")
+            if (day !in 1..7) throw IllegalArgumentException("день недели должен быть от 1 до 7")
+            if (end <= start) throw IllegalArgumentException("окончание урока должно быть позже начала")
+            val subject = j.get("subject") as? String
+                ?: throw IllegalArgumentException("название предмета должно быть текстом")
+            if (subject.isBlank()) throw IllegalArgumentException("название предмета не может быть пустым")
+            val room = if (j.has("room")) {
+                j.get("room") as? String
+                    ?: throw IllegalArgumentException("номер кабинета должен быть текстом")
+            } else ""
+            val id = if (j.has("id")) readLong(j, "id") else System.nanoTime() + i
+            Lesson(id, day, subject, start, end, room)
+        }
+        val importedWidgetColor = if (o.has("widgetColor")) readInt(o, "widgetColor") else null
+        val importedGlass = if (o.has("glass")) readInt(o, "glass") else null
+
+        val lessonArray = JSONArray()
+        lessons.forEach {
+            lessonArray.put(JSONObject()
+                .put("id", it.id).put("day", it.day).put("subject", it.subject)
+                .put("start", it.startMin).put("end", it.endMin).put("room", it.room))
+        }
+        val editor = prefs.edit().putString("lessons", lessonArray.toString())
+        importedWidgetColor?.let { editor.putInt("color", it) }
+        importedGlass?.let { editor.putInt("glass", it.coerceIn(30, 100)) }
+        editor.apply()
+        ensureSubjectColors(lessons)
+        ImportResult.Success
+    } catch (e: IllegalArgumentException) {
+        ImportResult.Failure(e.message ?: "некорректные данные расписания")
     } catch (e: Exception) {
-        false
+        ImportResult.Failure("повреждённый JSON или неподдерживаемая структура файла")
     }
 }
 
