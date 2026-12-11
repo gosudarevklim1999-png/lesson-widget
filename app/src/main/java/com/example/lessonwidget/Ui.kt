@@ -771,11 +771,18 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            if (text != null && store.importJson(text)) {
-                onImported()
-                Toast.makeText(ctx, "Расписание загружено", Toast.LENGTH_SHORT).show()
-            } else {
+            if (text == null) {
                 Toast.makeText(ctx, "Не удалось прочитать файл", Toast.LENGTH_LONG).show()
+            } else {
+                when (val result = store.importJson(text)) {
+                    ImportResult.Success -> {
+                        onImported()
+                        Toast.makeText(ctx, "Расписание загружено", Toast.LENGTH_SHORT).show()
+                    }
+                    is ImportResult.Failure -> {
+                        Toast.makeText(ctx, "Импорт не выполнен: ${result.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
     }
