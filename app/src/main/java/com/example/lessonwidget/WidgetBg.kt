@@ -94,7 +94,15 @@ object WidgetBg {
         c.clipPath(clip)
         when (st) {
             GLASS -> {
-                c.drawRect(rect, paint(base, a))
+                val gp = Paint(Paint.ANTI_ALIAS_FLAG)
+                gp.shader = LinearGradient(
+                    0f, 0f, 0f, h.toFloat(),
+                    ColorUtils.blendARGB(base, WHITE, 0.16f),
+                    ColorUtils.blendARGB(base, 0xFF000000.toInt(), 0.28f),
+                    Shader.TileMode.CLAMP
+                )
+                gp.alpha = a
+                c.drawRect(rect, gp)
                 val hp = Paint(Paint.ANTI_ALIAS_FLAG)
                 hp.shader = LinearGradient(0f, 0f, 0f, h * 0.55f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
                 c.drawRect(0f, 0f, w.toFloat(), h * 0.55f, hp)

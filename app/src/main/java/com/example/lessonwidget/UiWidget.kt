@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 @Composable
@@ -107,6 +109,7 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
     var emojis by remember { mutableStateOf(store.subjectEmojis()) }
     var glass by remember { mutableFloatStateOf(store.glass / 100f) }
     var style by remember { mutableIntStateOf(store.wStyle) }
+    var layout by remember { mutableIntStateOf(store.wLayout) }
     var corner by remember { mutableFloatStateOf(store.wCorner.toFloat()) }
     var textScale by remember { mutableFloatStateOf(store.wTextScale / 100f) }
     var nextPos by remember { mutableIntStateOf(store.wNextPos) }
@@ -163,7 +166,72 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize()
             )
-            Row(Modifier.fillMaxSize().padding(14.dp)) {
+            if (layout == 0) {
+                val cc = Cards.build(store, lessons, LocalDateTime.now())
+                Row(Modifier.fillMaxSize().padding(10.dp)) {
+                    Column(
+                        Modifier.weight(1.62f).padding(start = 6.dp, end = 8.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(cc.label, color = lc, fontSize = (11 * textScale).sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(cc.date, color = tc.copy(alpha = 0.7f), fontSize = (10 * textScale).sp, maxLines = 1)
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (showEmoji) {
+                                Box(
+                                    Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                                        .background(tc.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) { Text(cc.emoji, fontSize = 18.sp) }
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Column {
+                                Text(cc.subject, color = tc, fontSize = (14 * textScale).sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(cc.sub, color = tc.copy(alpha = 0.7f), fontSize = (10 * textScale).sp, maxLines = 1)
+                            }
+                        }
+                        Text(cc.time, color = tc, fontSize = (20 * textScale).sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (cc.pill.isNotEmpty()) {
+                            Box(
+                                Modifier.padding(top = 4.dp)
+                                    .border(1.dp, lc, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 10.dp, vertical = 2.dp)
+                            ) {
+                                Text(cc.pill, color = lc, fontSize = (10 * textScale).sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (nextPos != 2) {
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(tc.copy(alpha = 0.16f))
+                                .padding(10.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxHeight()) {
+                                Text("● СЕЙЧАС", color = lc, fontSize = (9 * textScale).sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(cc.nowSubject, color = tc, fontSize = (12 * textScale).sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(cc.nowSub, color = tc.copy(alpha = 0.7f), fontSize = (9 * textScale).sp, maxLines = 1)
+                                val f = cc.following.firstOrNull()
+                                if (f != null) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Box(Modifier.fillMaxWidth().height(1.dp).background(tc.copy(alpha = 0.3f)))
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("ДАЛЬШЕ", color = lc, fontSize = (10 * textScale).sp,
+                                        fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(f.first, color = tc, fontSize = (12 * textScale).sp,
+                                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(f.second, color = tc.copy(alpha = 0.7f), fontSize = (9 * textScale).sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else Row(Modifier.fillMaxSize().padding(14.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     Text(
                         if (data.cur != null) "СЕЙЧАС" else "СЛЕДУЮЩИЙ УРОК",
@@ -207,6 +275,24 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
         }
         Text("Растяни виджет на рабочем столе — он подстроится под размер.",
             fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+
+        // вид виджета
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Вид виджета", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Карточки", "Классика").forEachIndexed { i, name ->
+                        FilterChip(
+                            selected = layout == i,
+                            onClick = { layout = i; store.wLayout = i; refresh() },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+                Text("«Карточки» — как в школьном приложении: слева крупный урок, справа панель «Сейчас» и «Дальше».",
+                    fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+            }
+        }
 
         // стиль фона
         GlassCard {
@@ -273,7 +359,7 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
                     onValueChangeFinished = { refresh() },
                     valueRange = 0.7f..1.5f
                 )
-                Text("Блок «Дальше»")
+                Text("Блок «Дальше» (в «Карточках» «Скрыть» убирает правую панель)")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Справа", "Снизу", "Скрыть").forEachIndexed { i, name ->
                         FilterChip(

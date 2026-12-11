@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import java.io.File
+import java.time.LocalDateTime
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -146,6 +147,11 @@ class ScheduleStore(context: Context) {
     var wStyle: Int
         get() = prefs.getInt("w_style", 0)
         set(v) = prefs.edit().putInt("w_style", v).apply()
+
+    /** Вид виджета: 0 «Карточки» (как в школьном приложении), 1 «Классика». */
+    var wLayout: Int
+        get() = prefs.getInt("w_layout", 0)
+        set(v) = prefs.edit().putInt("w_layout", v).apply()
 
     /** Закругление углов виджета, dp. */
     var wCorner: Int
@@ -507,5 +513,79 @@ object Emojis {
             "россия" in s || "горизонт" in s -> "🧭"
             else -> "📘"
         }
+    }
+}
+
+/** Тексты для вида «Карточки». Одни и те же для виджета и для превью в приложении. */
+class CardsContent(
+    val big: Lesson?,
+    val cur: Lesson?,
+    val label: String,
+    val date: String,
+    val emoji: String,
+    val subject: String,
+    val sub: String,
+    val time: String,
+    val pill: String,
+    val nowSubject: String,
+    val nowSub: String,
+    val following: List<Pair<String, String>>
+)
+
+object Cards {
+    private val MONTHS = listOf(
+        "янв.", "февр.", "мар.", "апр.", "мая", "июн.",
+        "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."
+    )
+
+    fun durationText(min: Int): String {
+        val m = maxOf(min, 1)
+        return if (m >= 60) "${m / 60} ч ${m % 60} мин" else "$m мин"
+    }
+
+    fun build(store: ScheduleStore, lessons: List<Lesson>, now: LocalDateTime): CardsContent {
+        val nowMin = now.hour * 60 + now.minute
+        val d = ScheduleLogic.widgetData(lessons, now.dayOfWeek.value, nowMin)
+        val big = d.big
+        val offset = d.nextDayOffset
+        val date = "${DAYS[now.dayOfWeek.value - 1]} · ${now.dayOfMonth} ${MONTHS[now.monthValue - 1]} · ${fmt(nowMin)}"
+
+        val following = (listOfNotNull(d.nextLine) + d.list).map {
+            val name = (if (store.wShowEmoji) store.emojiFor(it.subject) + " " else "") + it.subject
+            Pair(name, "${fmt(it.startMin)} — ${fmt(it.endMin)}")
+        }
+
+        if (big == null) {
+            return CardsContent(
+                null, null, "РАСПИСАНИЕ", date, "📘", "Пока пусто", "Добавьте уроки в приложении",
+                "", "", "Свободное время", "Занятий сейчас нет", emptyList()
+            )
+        }
+
+        val label = if (d.cur != null) "ТЕКУЩИЙ УРОК" else "СЛЕДУЮЩИЙ УРОК"
+        val sub = if (store.wShowRoom && big.room.isNotBlank()) "каб. ${big.room}" else "Школьный урок"
+        val pill = when {
+            !store.wShowCountdown -> ""
+            d.cur != null -> "ОСТАЛОСЬ " + durationText(big.endMin - nowMin).uppercase()
+            offset == 0 -> "ЧЕРЕЗ " + durationText(big.startMin - nowMin).uppercase()
+            offset == 1 -> "ЗАВТРА"
+            else -> DAYS[big.day - 1]
+        }
+        val nowSubject: String
+        val nowSub: String
+        if (d.cur != null) {
+            nowSubject = "Идёт урок"
+            nowSub = "до ${fmt(d.cur.endMin)}"
+        } else if (d.breakMin > 0) {
+            nowSubject = "Перемена"
+            nowSub = "до ${fmt(big.startMin)}"
+        } else {
+            nowSubject = "Свободное время"
+            nowSub = "Занятий сейчас нет"
+        }
+        return CardsContent(
+            big, d.cur, label, date, store.emojiFor(big.subject), big.subject, sub,
+            "${fmt(big.startMin)} — ${fmt(big.endMin)}", pill, nowSubject, nowSub, following
+        )
     }
 }

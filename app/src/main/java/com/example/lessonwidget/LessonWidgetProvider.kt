@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 import java.time.LocalDateTime
 
 class LessonWidgetProvider : AppWidgetProvider() {
@@ -82,12 +83,108 @@ class LessonWidgetProvider : AppWidgetProvider() {
             alarmManager(context).set(AlarmManager.RTC, triggerAt, refreshIntent(context))
         }
 
+        private fun sizeOf(manager: AppWidgetManager, id: Int): Pair<Int, Int> {
+            val opts = manager.getAppWidgetOptions(id)
+            val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val maxH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            return Pair(if (minW > 0) minW else 300, if (maxH > 0) maxH else 140)
+        }
+
+        /** Вид «Карточки»: крупный блок слева и отдельная панель «Сейчас / Дальше» справа. */
+        private fun renderCards(
+            context: Context, manager: AppWidgetManager, id: Int,
+            store: ScheduleStore, all: List<Lesson>, now: LocalDateTime
+        ) {
+            val (wDp, hDp) = sizeOf(manager, id)
+            val k = minOf(wDp / 300f, hDp / 140f).coerceIn(0.75f, 1.6f) * store.wTextScale / 100f
+            val c = Cards.build(store, all, now)
+            val big = c.big
+            val color = if (store.perSubject && big != null)
+                store.subjectColors()[big.subject] ?: store.widgetColor
+            else store.widgetColor
+            val st = WidgetBg.effectiveStyle(store)
+            val textColor = WidgetBg.textColor(st, color)
+            val labelColor = WidgetBg.labelColor(st, color, textColor)
+            val dim = ColorUtils.setAlphaComponent(textColor, 179)
+            val lightText = textColor == -1
+
+            val v = RemoteViews(context.packageName, R.layout.widget_cards)
+            v.setImageViewBitmap(R.id.bg, WidgetBg.render(context, store, color, wDp, hDp))
+
+            fun text(viewId: Int, value: String, sizeSp: Float, col: Int) {
+                v.setTextViewText(viewId, value)
+                v.setTextColor(viewId, col)
+                v.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sizeSp)
+                v.setViewVisibility(viewId, if (value.isEmpty()) View.GONE else View.VISIBLE)
+            }
+
+            fun tint(viewId: Int, col: Int, alpha: Int) {
+                v.setInt(viewId, "setColorFilter", col)
+                v.setInt(viewId, "setImageAlpha", alpha)
+            }
+
+            val showPanel = wDp >= 240 && store.wNextPos != 2
+            val showTile = store.wShowEmoji && hDp >= 100
+            val showDate = hDp >= 115
+            val items = if (showPanel)
+                (((hDp - 20 - 75f * k) / (30f * k)).toInt()).coerceIn(0, 4) else 0
+
+            // левый блок
+            text(R.id.tv_label, c.label, 11f * k, labelColor)
+            text(R.id.tv_date, if (showDate) c.date else "", 10f * k, dim)
+            v.setViewVisibility(R.id.tile, if (showTile) View.VISIBLE else View.GONE)
+            text(R.id.tv_emoji, if (showTile) c.emoji else "", 20f * k, textColor)
+            text(R.id.tv_subject, c.subject, 14f * k, textColor)
+            text(R.id.tv_sub, c.sub, 10f * k, dim)
+            text(R.id.tv_time, c.time, 22f * k, textColor)
+            v.setViewVisibility(R.id.pill, if (c.pill.isEmpty() || hDp < 100) View.GONE else View.VISIBLE)
+            text(R.id.tv_pill, c.pill, 11f * k, labelColor)
+
+            // правая панель
+            v.setViewVisibility(R.id.c_right, if (showPanel) View.VISIBLE else View.GONE)
+            text(R.id.tv_now_title, if (showPanel) "● СЕЙЧАС" else "", 9f * k, labelColor)
+            text(R.id.tv_now_subject, if (showPanel) c.nowSubject else "", 13f * k, textColor)
+            text(R.id.tv_now_sub, if (showPanel) c.nowSub else "", 9f * k, dim)
+            val hasNext = items > 0 && c.following.isNotEmpty()
+            v.setViewVisibility(R.id.iv_divider, if (hasNext) View.VISIBLE else View.GONE)
+            text(R.id.tv_next_title, if (hasNext) "ДАЛЬШЕ" else "", 11f * k, labelColor)
+            val names = listOf(R.id.tv_n1, R.id.tv_n2, R.id.tv_n3, R.id.tv_n4)
+            val times = listOf(R.id.tv_n1t, R.id.tv_n2t, R.id.tv_n3t, R.id.tv_n4t)
+            for (i in 0 until 4) {
+                val item = if (i < items) c.following.getOrNull(i) else null
+                text(names[i], item?.first ?: "", 12f * k, textColor)
+                text(times[i], item?.second ?: "", 9f * k, dim)
+            }
+
+            // подложки панели, плитки и «таблетки»
+            val soft = if (lightText) 46 else 30
+            tint(R.id.iv_tile, textColor, soft + 10)
+            tint(R.id.iv_panel, textColor, soft)
+            tint(R.id.iv_divider, textColor, 70)
+            tint(R.id.iv_pill, labelColor, 255)
+
+            val flakes = if (store.wShowFlakes && showPanel) View.VISIBLE else View.GONE
+            v.setViewVisibility(R.id.iv_flake1, flakes)
+            v.setInt(R.id.iv_flake1, "setColorFilter", textColor)
+
+            val open = PendingIntent.getActivity(
+                context, 0, Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            v.setOnClickPendingIntent(R.id.root, open)
+            manager.updateAppWidget(id, v)
+        }
+
         private fun render(context: Context, manager: AppWidgetManager, id: Int) {
             val store = ScheduleStore(context)
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
             val all = store.loadLessons()
             store.ensureSubjectColors(all)
+            if (store.wLayout == 0) {
+                renderCards(context, manager, id, store, all, now)
+                return
+            }
             val data = ScheduleLogic.widgetData(all, now.dayOfWeek.value, nowMin)
             val big = data.big
             val offset = data.nextDayOffset
