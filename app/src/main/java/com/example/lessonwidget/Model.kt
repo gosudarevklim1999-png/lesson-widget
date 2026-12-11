@@ -1,6 +1,11 @@
 package com.example.lessonwidget
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,6 +36,7 @@ fun lessonTime(l: Lesson): String =
 /** Хранилище: расписание и настройки в SharedPreferences. */
 class ScheduleStore(context: Context) {
     private val prefs = context.getSharedPreferences("lesson_widget", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
 
     init {
         val v = prefs.getInt("seed_v", if (prefs.getBoolean("seeded", false)) 1 else 0)
@@ -133,6 +139,132 @@ class ScheduleStore(context: Context) {
             m[s] = AutoPalettes.ALL[index].gen(i, hue)
         }
         saveSubjectColors(m)
+    }
+
+    // ── Настройки виджета ──
+    /** 0 Стекло, 1 Обычный, 2 Неон, 3 Чёрный, 4 Пастель, 5 Космос, 6 Фото */
+    var wStyle: Int
+        get() = prefs.getInt("w_style", 0)
+        set(v) = prefs.edit().putInt("w_style", v).apply()
+
+    /** Закругление углов виджета, dp. */
+    var wCorner: Int
+        get() = prefs.getInt("w_corner", 22)
+        set(v) = prefs.edit().putInt("w_corner", v.coerceIn(0, 40)).apply()
+
+    /** Размер текста виджета, %. */
+    var wTextScale: Int
+        get() = prefs.getInt("w_text", 100)
+        set(v) = prefs.edit().putInt("w_text", v.coerceIn(70, 150)).apply()
+
+    /** Где блок «Дальше»: 0 справа, 1 снизу, 2 скрыть. */
+    var wNextPos: Int
+        get() = prefs.getInt("w_next_pos", 0)
+        set(v) = prefs.edit().putInt("w_next_pos", v).apply()
+
+    var wShowRoom: Boolean
+        get() = prefs.getBoolean("w_room", true)
+        set(v) = prefs.edit().putBoolean("w_room", v).apply()
+
+    var wShowCountdown: Boolean
+        get() = prefs.getBoolean("w_countdown", true)
+        set(v) = prefs.edit().putBoolean("w_countdown", v).apply()
+
+    var wShowNext: Boolean
+        get() = prefs.getBoolean("w_next", true)
+        set(v) = prefs.edit().putBoolean("w_next", v).apply()
+
+    var wShowEmoji: Boolean
+        get() = prefs.getBoolean("w_emoji", true)
+        set(v) = prefs.edit().putBoolean("w_emoji", v).apply()
+
+    var wShowFlakes: Boolean
+        get() = prefs.getBoolean("w_flakes", true)
+        set(v) = prefs.edit().putBoolean("w_flakes", v).apply()
+
+    /** Размер текста в приложении, %. */
+    var appText: Int
+        get() = prefs.getInt("app_text", 100)
+        set(v) = prefs.edit().putInt("app_text", v.coerceIn(80, 130)).apply()
+
+    /** Сугробы на карточках и внизу экрана. */
+    var drifts: Boolean
+        get() = prefs.getBoolean("drifts", true)
+        set(v) = prefs.edit().putBoolean("drifts", v).apply()
+
+    // ── Смайлики предметов ──
+    fun subjectEmojis(): Map<String, String> {
+        val raw = prefs.getString("subject_emojis", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            o.keys().asSequence().associateWith { o.getString(it) }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveSubjectEmojis(m: Map<String, String>) {
+        val o = JSONObject()
+        m.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("subject_emojis", o.toString()).apply()
+    }
+
+    fun emojiFor(subject: String): String = subjectEmojis()[subject] ?: Emojis.auto(subject)
+
+    fun setSubjectEmoji(subject: String, emoji: String) {
+        saveSubjectEmojis(subjectEmojis() + (subject to emoji))
+    }
+
+    fun clearSubjectEmoji(subject: String) {
+        saveSubjectEmojis(subjectEmojis() - subject)
+    }
+
+    // ── Своё фото на фон виджета ──
+    fun photoFile(): File = File(appContext.filesDir, "widget_bg.jpg")
+
+    fun hasPhoto(): Boolean = photoFile().exists()
+
+    fun clearPhoto() {
+        photoFile().delete()
+    }
+
+    fun savePhoto(uri: Uri): Boolean = try {
+        val cr = appContext.contentResolver
+        val bounds = BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+        val opts = BitmapFactory.Options()
+        opts.inSampleSize = sample
+        val bmp = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        if (bmp == null) {
+            false
+        } else {
+            var rotation = 0
+            try {
+                cr.openInputStream(uri)?.use { ins ->
+                    val ex = android.media.ExifInterface(ins)
+                    rotation = when (ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                        6 -> 90
+                        3 -> 180
+                        8 -> 270
+                        else -> 0
+                    }
+                }
+            } catch (e: Exception) {
+                rotation = 0
+            }
+            val out = if (rotation != 0) {
+                val m = Matrix()
+                m.postRotate(rotation.toFloat())
+                Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            } else bmp
+            photoFile().outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            true
+        }
+    } catch (e: Exception) {
+        false
     }
 
     fun loadLessons(): List<Lesson> {
@@ -274,6 +406,20 @@ object DefaultSchedule {
 object ScheduleLogic {
     data class State(val current: Lesson?, val next: Lesson?, val nextDayOffset: Int)
 
+    /**
+     * Что рисовать на виджете.
+     * cur — идущий урок, big — самый крупный блок, nextLine — «следующий» внизу слева,
+     * list — блок «Дальше» (остальные), breakMin — длина перемены, если сейчас перемена.
+     */
+    class WidgetData(
+        val cur: Lesson?,
+        val big: Lesson?,
+        val nextLine: Lesson?,
+        val list: List<Lesson>,
+        val nextDayOffset: Int,
+        val breakMin: Int
+    )
+
     fun compute(lessons: List<Lesson>, today: Int, nowMin: Int): State {
         val todays = lessons.filter { it.day == today }.sortedBy { it.startMin }
         val cur = todays.firstOrNull { nowMin >= it.startMin && nowMin < it.endMin }
@@ -285,6 +431,24 @@ object ScheduleLogic {
             if (l != null) return State(cur, l, off)
         }
         return State(cur, null, 0)
+    }
+
+    fun widgetData(lessons: List<Lesson>, today: Int, nowMin: Int): WidgetData {
+        val st = compute(lessons, today, nowMin)
+        val nxt = st.next
+        val upcoming: List<Lesson> = when {
+            nxt == null -> emptyList()
+            st.nextDayOffset == 0 ->
+                lessons.filter { it.day == today && it.startMin > nowMin }.sortedBy { it.startMin }
+            else -> lessons.filter { it.day == nxt.day }.sortedBy { it.startMin }
+        }
+        val big = st.current ?: upcoming.firstOrNull()
+        val after = if (st.current != null) upcoming else upcoming.drop(1)
+        val prev = lessons.filter { it.day == today && it.endMin <= nowMin }.maxByOrNull { it.endMin }
+        val brk = if (st.current == null && big != null && st.nextDayOffset == 0 && prev != null)
+            big.startMin - prev.endMin else 0
+        return WidgetData(st.current, big, after.firstOrNull(), after.drop(1), st.nextDayOffset,
+            if (brk in 1..45) brk else 0)
     }
 }
 
@@ -304,4 +468,44 @@ object AutoPalettes {
             hsv(b + ((i % 7) - 3) * 14f, 0.50f + (i % 3) * 0.15f, 0.55f + (i % 4) * 0.08f)
         }
     )
+}
+
+/** Смайлики предметов. */
+object Emojis {
+    val PICK = listOf(
+        "🧮", "➗", "📐", "📏", "✏️", "📖",
+        "📚", "🌐", "🏛️", "🌍", "🌿", "🧬",
+        "⚛️", "🧪", "💻", "⚽", "🏃", "🎵",
+        "🎨", "🛠️", "🛡️", "💬", "🧭", "📘",
+        "🔬", "🎭", "🎤", "🏆", "🌟", "❄️",
+        "🔥", "⭐", "📝", "🧠", "🎯", "🍀"
+    )
+
+    fun auto(subject: String): String {
+        val s = subject.lowercase()
+        return when {
+            "геометр" in s -> "📐"
+            "алгебр" in s -> "➗"
+            "математ" in s -> "🧮"
+            "черч" in s -> "📏"
+            "русск" in s -> "✏️"
+            "литератур" in s -> "📖"
+            "англ" in s || "иностр" in s -> "🌐"
+            "истор" in s -> "🏛️"
+            "общество" in s -> "🌟"
+            "географ" in s -> "🌍"
+            "биолог" in s -> "🌿"
+            "физкульт" in s || "физическ" in s -> "⚽"
+            "физик" in s -> "⚛️"
+            "хими" in s -> "🧪"
+            "информат" in s -> "💻"
+            "музык" in s -> "🎵"
+            "изо" in s || "изобраз" in s -> "🎨"
+            "технолог" in s || "труд" in s -> "🛠️"
+            "обзр" in s || "безопасн" in s -> "🛡️"
+            "разговор" in s -> "💬"
+            "россия" in s || "горизонт" in s -> "🧭"
+            else -> "📘"
+        }
+    }
 }

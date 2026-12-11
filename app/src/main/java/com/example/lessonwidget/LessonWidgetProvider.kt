@@ -7,9 +7,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.graphics.ColorUtils
 import java.time.LocalDateTime
 
 class LessonWidgetProvider : AppWidgetProvider() {
@@ -17,6 +18,14 @@ class LessonWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { render(context, manager, it) }
         scheduleNext(context)
+    }
+
+    /** Виджет растянули или сжали: перерисовываем под новый размер. */
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, manager, appWidgetId, newOptions)
+        render(context, manager, appWidgetId)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -79,36 +88,48 @@ class LessonWidgetProvider : AppWidgetProvider() {
             val nowMin = now.hour * 60 + now.minute
             val all = store.loadLessons()
             store.ensureSubjectColors(all)
-            val st = ScheduleLogic.compute(all, now.dayOfWeek.value, nowMin)
-            val prev = all.filter { it.day == now.dayOfWeek.value && it.endMin <= nowMin }
-                .maxByOrNull { it.endMin }
-            val cur = st.current
-            val nxt = st.next
+            val data = ScheduleLogic.widgetData(all, now.dayOfWeek.value, nowMin)
+            val big = data.big
+            val offset = data.nextDayOffset
+
+            // размер виджета
+            val opts = manager.getAppWidgetOptions(id)
+            val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val maxH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            val wDp = if (minW > 0) minW else 300
+            val hDp = if (maxH > 0) maxH else 140
+            val k = minOf(wDp / 300f, hDp / 140f).coerceIn(0.75f, 1.7f) * store.wTextScale / 100f
+
+            // цвета
+            val color = if (store.perSubject && big != null)
+                store.subjectColors()[big.subject] ?: store.widgetColor
+            else store.widgetColor
+            val st = WidgetBg.effectiveStyle(store)
+            val textColor = WidgetBg.textColor(st, color)
+            val labelColor = WidgetBg.labelColor(st, color, textColor)
+
+            // тексты
+            fun emoji(l: Lesson) = if (store.wShowEmoji) store.emojiFor(l.subject) + " " else ""
+            fun timeOf(l: Lesson) =
+                if (store.wShowRoom) lessonTime(l) else "${fmt(l.startMin)} — ${fmt(l.endMin)}"
 
             val label: String
             val subject: String
             val time: String
             var left = ""
-            var then = ""
-
-            if (cur != null) {
+            if (data.cur != null && big != null) {
                 label = "СЕЙЧАС"
-                subject = cur.subject
-                time = lessonTime(cur)
-                left = "Закончится через ${duration(cur.endMin - nowMin)}"
-                then = if (nxt != null && st.nextDayOffset == 0)
-                    "Дальше: ${nxt.subject}, ${fmt(nxt.startMin)}" else "Больше уроков сегодня нет"
-            } else if (nxt != null) {
-                val onBreak = st.nextDayOffset == 0 && prev != null &&
-                    nxt.startMin - prev.endMin in 1..45
-                label = if (onBreak) "ПЕРЕМЕНА" else "СЛЕДУЮЩИЙ УРОК"
-                if (onBreak && prev != null) then = "Перемена ${fmt(prev.endMin)}–${fmt(nxt.startMin)}"
-                subject = nxt.subject
-                time = lessonTime(nxt)
-                left = when (st.nextDayOffset) {
-                    0 -> "Начнётся через ${duration(nxt.startMin - nowMin)}"
+                subject = emoji(big) + big.subject
+                time = timeOf(big)
+                if (store.wShowCountdown) left = "Закончится через ${duration(big.endMin - nowMin)}"
+            } else if (big != null) {
+                label = if (data.breakMin > 0) "ПЕРЕМЕНА · ${data.breakMin} МИН" else "СЛЕДУЮЩИЙ УРОК"
+                subject = emoji(big) + big.subject
+                time = timeOf(big)
+                left = when (offset) {
+                    0 -> if (store.wShowCountdown) "Начнётся через ${duration(big.startMin - nowMin)}" else ""
                     1 -> "Завтра"
-                    else -> DAYS[nxt.day - 1]
+                    else -> DAYS[big.day - 1]
                 }
             } else {
                 label = "РАСПИСАНИЕ"
@@ -116,29 +137,53 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 time = "Добавьте уроки в приложении"
             }
 
-            val shown = cur ?: nxt
-            val color = if (store.perSubject && shown != null)
-                store.subjectColors()[shown.subject] ?: store.widgetColor
-            else store.widgetColor
-            val textColor = if (ColorUtils.calculateLuminance(color) > 0.5) 0xFF1B1B1B.toInt() else 0xFFFFFFFF.toInt()
+            val prefix = if (data.cur != null && offset > 0)
+                (if (offset == 1) "Завтра" else DAYS[(data.nextLine ?: big)!!.day - 1]) else "Дальше"
+            val thenText = data.nextLine?.let {
+                "$prefix: ${emoji(it)}${it.subject} · ${fmt(it.startMin)}"
+            } ?: ""
+            val listLines = data.list.map { "${fmt(it.startMin)}  ${emoji(it)}${it.subject}" }
+
+            // что показывать при таком размере
+            val pos = store.wNextPos
+            val maxRight = (((hDp - 56) / (15f * k)).toInt()).coerceIn(1, 4)
+            val maxBottom = if (wDp >= 300) 3 else 2
+            val showRight = pos == 0 && wDp >= 250 && listLines.isNotEmpty()
+            val showBottom = pos == 1 && listLines.isNotEmpty() && hDp >= 110
+            val showThen = store.wShowNext && thenText.isNotEmpty() && hDp >= 95
 
             val v = RemoteViews(context.packageName, R.layout.widget_lesson)
-            v.setInt(R.id.bg, "setColorFilter", color or 0xFF000000.toInt())
-            v.setInt(R.id.bg, "setImageAlpha", store.glass * 255 / 100)
-            v.setViewVisibility(R.id.iv_glass, if (store.liquid) View.VISIBLE else View.GONE)
-            v.setInt(R.id.iv_flake1, "setColorFilter", textColor)
-            v.setInt(R.id.iv_flake2, "setColorFilter", textColor)
+            v.setImageViewBitmap(R.id.bg, WidgetBg.render(context, store, color, wDp, hDp))
 
-            fun text(viewId: Int, value: String) {
+            fun text(viewId: Int, value: String, sizeSp: Float, col: Int) {
                 v.setTextViewText(viewId, value)
-                v.setTextColor(viewId, textColor)
+                v.setTextColor(viewId, col)
+                v.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sizeSp)
                 v.setViewVisibility(viewId, if (value.isEmpty()) View.GONE else View.VISIBLE)
             }
-            text(R.id.tv_label, label)
-            text(R.id.tv_subject, subject)
-            text(R.id.tv_time, time)
-            text(R.id.tv_left, left)
-            text(R.id.tv_then, then)
+
+            text(R.id.tv_label, label, 11f * k, labelColor)
+            text(R.id.tv_subject, subject, (if (showRight) 20f else 24f) * k, textColor)
+            text(R.id.tv_time, time, 15f * k, textColor)
+            text(R.id.tv_left, left, 12f * k, textColor)
+            text(R.id.tv_then, if (showThen) thenText else "", 12f * k, textColor)
+
+            v.setViewVisibility(R.id.col_right, if (showRight) View.VISIBLE else View.GONE)
+            text(R.id.tv_list_title, if (showRight) "ДАЛЬШЕ" else "", 10f * k, labelColor)
+            listOf(R.id.tv_r1, R.id.tv_r2, R.id.tv_r3, R.id.tv_r4).forEachIndexed { i, rid ->
+                text(rid, if (showRight && i < maxRight) listLines.getOrNull(i) ?: "" else "", 12f * k, textColor)
+            }
+
+            v.setViewVisibility(R.id.row_bottom, if (showBottom) View.VISIBLE else View.GONE)
+            listOf(R.id.tv_b1, R.id.tv_b2, R.id.tv_b3).forEachIndexed { i, bid ->
+                text(bid, if (showBottom && i < maxBottom) listLines.getOrNull(i) ?: "" else "", 12f * k, textColor)
+            }
+
+            val flakes = if (store.wShowFlakes && wDp >= 160) View.VISIBLE else View.GONE
+            v.setViewVisibility(R.id.iv_flake1, flakes)
+            v.setViewVisibility(R.id.iv_flake2, flakes)
+            v.setInt(R.id.iv_flake1, "setColorFilter", textColor)
+            v.setInt(R.id.iv_flake2, "setColorFilter", textColor)
 
             val open = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),

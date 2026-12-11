@@ -49,6 +49,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.atan2
+import kotlin.math.sqrt
 import java.time.LocalTime
 import kotlin.math.cos
 import kotlin.math.sin
@@ -56,15 +76,15 @@ import kotlin.random.Random
 
 // ───────────────────────── Цвета и темы ─────────────────────────
 
-private fun toHex(c: Int) = "%06X".format(c and 0xFFFFFF)
+internal fun toHex(c: Int) = "%06X".format(c and 0xFFFFFF)
 
-private fun hsvOf(c: Int): Triple<Float, Float, Float> {
+internal fun hsvOf(c: Int): Triple<Float, Float, Float> {
     val a = FloatArray(3)
     android.graphics.Color.colorToHSV(c, a)
     return Triple(a[0], a[1], a[2])
 }
 
-private fun colorOf(h: Triple<Float, Float, Float>): Int =
+internal fun colorOf(h: Triple<Float, Float, Float>): Int =
     android.graphics.Color.HSVToColor(floatArrayOf(h.first, h.second, h.third))
 
 /** Цвет акцента для интерфейса: слишком тёмные цвета чуть осветляем, чтобы были видны на тёмном фоне. */
@@ -93,7 +113,7 @@ val BG_THEMES = listOf(
     BgTheme("Под мой цвет", Color.Black, Color.Black, auto = true)
 )
 
-private val PRESETS = listOf(
+internal val PRESETS = listOf(
     0xFFD49A35, 0xFFF2B134, 0xFFE8743B, 0xFFD64545, 0xFFE0607E, 0xFFB5476B,
     0xFF8E6CEF, 0xFF5B6CFF, 0xFF3FA7D6, 0xFF2BB3B3, 0xFF4CAF7A, 0xFF9CCC4A,
     0xFF607D8B, 0xFF8D6E63, 0xFF1F2A44, 0xFFF5F0E6, 0xFFFFFFFF, 0xFF202124
@@ -119,9 +139,11 @@ fun LessonTheme(accent: Color, content: @Composable () -> Unit) {
 
 // ───────────────────────── Жидкое стекло ─────────────────────────
 
-class GlassStyle(val liquid: Boolean, val alpha: Float, val tint: Color)
+/** tint — цвет стекла (из цвета фона), base — подложка, чтобы снег за карточкой не просвечивал резко. */
+class GlassStyle(val liquid: Boolean, val alpha: Float, val tint: Color, val base: Color)
 
-val LocalGlass = compositionLocalOf { GlassStyle(true, 0.28f, Color(0xFFBFD7EA)) }
+val LocalGlass = compositionLocalOf { GlassStyle(true, 0.28f, Color(0xFFBFD7EA), Color(0xFF12283D)) }
+val LocalSnowCaps = compositionLocalOf { true }
 
 /** Блик сверху и светлая кромка — как у стеклянной плашки. Цвета берутся из tint. */
 private fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
@@ -150,12 +172,17 @@ private fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
         )
 }
 
-/** Стекло подкрашено под цвет фона. */
+/** Стекло подкрашено под цвет фона. Если жидкое стекло выключено — обычная плотная карточка. */
 fun Modifier.glass(shape: Shape, g: GlassStyle): Modifier {
     val a = g.alpha
-    if (!g.liquid) return this.clip(shape).background(g.tint.copy(alpha = a * 0.6f))
+    if (!g.liquid) {
+        return this.clip(shape)
+            .background(g.base.copy(alpha = 0.88f))
+            .background(g.tint.copy(alpha = a * 0.35f))
+    }
     return this
         .clip(shape)
+        .background(g.base.copy(alpha = 0.70f))
         .background(
             Brush.linearGradient(
                 listOf(
@@ -168,14 +195,82 @@ fun Modifier.glass(shape: Shape, g: GlassStyle): Modifier {
         .sheen(shape, g.tint)
 }
 
+/** Снежная шапка на верхнем крае карточки. */
+private fun Modifier.snowCap(seed: Int): Modifier = this.drawWithContent {
+    drawContent()
+    val w = size.width
+    val corner = 22.dp.toPx()
+    val x0 = corner * 0.7f
+    val x1 = w - corner * 0.7f
+    if (x1 - x0 < 40f) return@drawWithContent
+    val rnd = Random(seed)
+    val cap = Path()
+    val base = 3.dp.toPx()
+    cap.moveTo(x0, base)
+    var x = x0
+    while (x < x1 - 1f) {
+        val nx = minOf(x + rnd.nextInt(20, 38).dp.toPx(), x1)
+        val hgt = rnd.nextInt(2, 8).dp.toPx()
+        cap.quadraticBezierTo((x + nx) / 2f, base - hgt * 2f, nx, base)
+        x = nx
+    }
+    val bottomBase = 10.dp.toPx()
+    cap.lineTo(x1, bottomBase)
+    x = x1
+    while (x > x0 + 1f) {
+        val nx = maxOf(x - rnd.nextInt(14, 30).dp.toPx(), x0)
+        val dep = rnd.nextInt(2, 7).dp.toPx()
+        cap.quadraticBezierTo((x + nx) / 2f, bottomBase + dep * 2f, nx, bottomBase)
+        x = nx
+    }
+    cap.close()
+    translate(top = 2.5.dp.toPx()) {
+        drawPath(cap, Color(0xFF9DB8D6).copy(alpha = 0.55f))
+    }
+    drawPath(cap, Color.White.copy(alpha = 0.96f))
+}
+
 @Composable
-fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun GlassCard(modifier: Modifier = Modifier, snowSeed: Int? = null, content: @Composable () -> Unit) {
+    val caps = LocalSnowCaps.current && snowSeed != null
     Box(
         modifier
             .fillMaxWidth()
+            .then(if (caps) Modifier.snowCap(snowSeed ?: 0) else Modifier)
             .glass(RoundedCornerShape(22.dp), LocalGlass.current)
             .padding(14.dp)
     ) { content() }
+}
+
+/** Сугроб внизу экрана. */
+@Composable
+fun SnowDrift(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        fun drift(ys: List<Float>, alpha: Float) {
+            val p = Path()
+            val seg = ys.size - 1
+            val step = w / seg
+            p.moveTo(0f, ys[0] * h)
+            for (i in 0 until seg) {
+                val ctrl = (minOf(ys[i], ys[i + 1]) - 0.14f) * h
+                p.quadraticBezierTo((i + 0.5f) * step, ctrl, (i + 1) * step, ys[i + 1] * h)
+            }
+            p.lineTo(w, h)
+            p.lineTo(0f, h)
+            p.close()
+            drawPath(
+                p,
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = alpha), Color(0xFFD3E4F6).copy(alpha = alpha)),
+                    startY = 0f, endY = h
+                )
+            )
+        }
+        drift(listOf(0.42f, 0.30f, 0.50f, 0.28f, 0.46f, 0.34f, 0.48f), 0.45f)
+        drift(listOf(0.62f, 0.52f, 0.66f, 0.50f, 0.64f, 0.54f, 0.62f), 0.92f)
+    }
 }
 
 // ───────────────────────── Снег ─────────────────────────
@@ -262,9 +357,11 @@ fun AppRoot() {
     var tab by remember { mutableIntStateOf(0) }
     var bg by remember { mutableIntStateOf(store.bgTheme.coerceIn(0, BG_THEMES.lastIndex)) }
     var snow by remember { mutableStateOf(store.snow) }
+    var drifts by remember { mutableStateOf(store.drifts) }
     var accent by remember { mutableIntStateOf(store.widgetColor) }
     var liquid by remember { mutableStateOf(store.liquid) }
     var glassUi by remember { mutableFloatStateOf(store.glassUi / 100f) }
+    var appText by remember { mutableFloatStateOf(store.appText / 100f) }
 
     fun commit(new: List<Lesson>) {
         lessons = new
@@ -280,70 +377,96 @@ fun AppRoot() {
         "Настройки" to Icons.Default.Settings
     )
     val theme = BG_THEMES[bg]
-    val (top, bottom) = if (theme.auto) autoBg(accent) else theme.top to theme.bottom
-    val glassStyle = GlassStyle(liquid, glassUi, lerp(bottom, Color.White, 0.5f))
+    val target = if (theme.auto) autoBg(accent) else theme.top to theme.bottom
+    val top by animateColorAsState(target.first, tween(700), label = "bgTop")
+    val bottom by animateColorAsState(target.second, tween(700), label = "bgBottom")
+    val glassStyle = GlassStyle(liquid, glassUi, lerp(bottom, Color.White, 0.5f), lerp(top, bottom, 0.5f))
+    val dens = LocalDensity.current
 
-    LessonTheme(accentColor) {
-        CompositionLocalProvider(LocalGlass provides glassStyle) {
-            Box(
-                Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(top, bottom)))
-            ) {
-                if (snow) SnowOverlay()
-                Scaffold(
-                    containerColor = Color.Transparent,
-                    contentColor = Color.White,
-                    bottomBar = {
-                        NavigationBar(
-                            modifier = Modifier.glass(
-                                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), glassStyle
-                            ),
-                            containerColor = Color.Transparent
-                        ) {
-                            tabs.forEachIndexed { i, (title, icon) ->
-                                NavigationBarItem(
-                                    selected = tab == i,
-                                    onClick = { tab = i },
-                                    icon = { Icon(icon, contentDescription = title) },
-                                    label = { Text(title, fontSize = 11.sp) }
-                                )
+    CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * appText)) {
+        LessonTheme(accentColor) {
+            CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides drifts) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(top, bottom)))
+                ) {
+                    if (snow) SnowOverlay()
+                    if (snow && drifts) {
+                        SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp))
+                    }
+                    Scaffold(
+                        containerColor = Color.Transparent,
+                        contentColor = Color.White,
+                        bottomBar = {
+                            NavigationBar(
+                                modifier = Modifier.glass(
+                                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), glassStyle
+                                ),
+                                containerColor = Color.Transparent
+                            ) {
+                                tabs.forEachIndexed { i, (title, icon) ->
+                                    NavigationBarItem(
+                                        selected = tab == i,
+                                        onClick = { tab = i },
+                                        icon = { Icon(icon, contentDescription = title) },
+                                        label = { Text(title, fontSize = 11.sp) }
+                                    )
+                                }
                             }
                         }
-                    }
-                ) { padding ->
-                    Box(Modifier.padding(padding).fillMaxSize()) {
-                        when (tab) {
-                            0 -> ScheduleScreen(
-                                lessons = lessons,
-                                colors = remember(lessons) { store.subjectColors() },
-                                accent = accent
-                            ) { commit(it) }
-                            1 -> WidgetScreen(store, lessons, accent)
-                            2 -> ColorsScreen(accent) { c, commitIt ->
-                                accent = c
-                                store.widgetColor = c
-                                if (commitIt) LessonWidgetProvider.refreshAll(ctx)
-                            }
-                            else -> SettingsScreen(
-                                store = store,
-                                accent = accent,
-                                bg = bg,
-                                onBg = { bg = it; store.bgTheme = it },
-                                snow = snow,
-                                onSnow = { snow = it; store.snow = it },
-                                liquid = liquid,
-                                onLiquid = {
-                                    liquid = it
-                                    store.liquid = it
-                                    LessonWidgetProvider.refreshAll(ctx)
+                    ) { padding ->
+                        Box(Modifier.padding(padding).fillMaxSize()) {
+                            AnimatedContent(
+                                targetState = tab,
+                                transitionSpec = {
+                                    (fadeIn(tween(280)) + slideInVertically(tween(280)) { it / 24 }) togetherWith
+                                        fadeOut(tween(160))
                                 },
-                                glassUi = glassUi,
-                                onGlassUi = { glassUi = it; store.glassUi = (it * 100).toInt() },
-                                onImported = {
-                                    lessons = store.loadLessons()
-                                    LessonWidgetProvider.refreshAll(ctx)
+                                label = "tabs"
+                            ) { t ->
+                                when (t) {
+                                    0 -> ScheduleScreen(
+                                        lessons = lessons,
+                                        colors = remember(lessons) { store.subjectColors() },
+                                        accent = accent,
+                                        emojiOf = remember(lessons) {
+                                            val m = store.subjectEmojis()
+                                            val f: (String) -> String = { s -> m[s] ?: Emojis.auto(s) }
+                                            f
+                                        }
+                                    ) { commit(it) }
+                                    1 -> WidgetScreen(store, lessons, accent)
+                                    2 -> ColorsScreen(accent) { c, commitIt ->
+                                        accent = c
+                                        store.widgetColor = c
+                                        if (commitIt) LessonWidgetProvider.refreshAll(ctx)
+                                    }
+                                    else -> SettingsScreen(
+                                        store = store,
+                                        accent = accent,
+                                        bg = bg,
+                                        onBg = { bg = it; store.bgTheme = it },
+                                        snow = snow,
+                                        onSnow = { snow = it; store.snow = it },
+                                        drifts = drifts,
+                                        onDrifts = { drifts = it; store.drifts = it },
+                                        liquid = liquid,
+                                        onLiquid = {
+                                            liquid = it
+                                            store.liquid = it
+                                            LessonWidgetProvider.refreshAll(ctx)
+                                        },
+                                        glassUi = glassUi,
+                                        onGlassUi = { glassUi = it; store.glassUi = (it * 100).toInt() },
+                                        appText = appText,
+                                        onAppText = { appText = it; store.appText = (it * 100).toInt() },
+                                        onImported = {
+                                            lessons = store.loadLessons()
+                                            LessonWidgetProvider.refreshAll(ctx)
+                                        }
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -359,11 +482,11 @@ fun ScheduleScreen(
     lessons: List<Lesson>,
     colors: Map<String, Int>,
     accent: Int,
+    emojiOf: (String) -> String,
     onChange: (List<Lesson>) -> Unit
 ) {
     var day by remember { mutableIntStateOf(minOf(LocalDate.now().dayOfWeek.value, 7)) }
     var showAdd by remember { mutableStateOf(false) }
-    val todays = lessons.filter { it.day == day }.sortedBy { it.startMin }
 
     Column(Modifier.fillMaxSize()) {
         Text("Моё расписание", fontSize = 26.sp, fontWeight = FontWeight.Bold,
@@ -377,36 +500,53 @@ fun ScheduleScreen(
                 Tab(selected = day == i + 1, onClick = { day = i + 1 }, text = { Text(name) })
             }
         }
-        LazyColumn(
+        AnimatedContent(
+            targetState = day,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(240)) + slideInHorizontally(tween(240)) { it / 8 * dir }) togetherWith
+                    (fadeOut(tween(140)) + slideOutHorizontally(tween(240)) { -it / 8 * dir })
+            },
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (todays.isEmpty()) item { Text("В этот день уроков нет", color = Color.White.copy(alpha = 0.7f)) }
-            todays.forEachIndexed { idx, l ->
-                if (idx > 0) {
-                    val prev = todays[idx - 1]
-                    val gap = l.startMin - prev.endMin
-                    if (gap > 0) item(key = "break${l.id}") { BreakRow(gap, prev.endMin, l.startMin) }
+            label = "day"
+        ) { d ->
+            val todays = lessons.filter { it.day == d }.sortedBy { it.startMin }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (todays.isEmpty()) {
+                    item { Text("В этот день уроков нет", color = Color.White.copy(alpha = 0.7f)) }
                 }
-                item(key = l.id) {
-                GlassCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.width(5.dp).height(42.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(Color(colors[l.subject] ?: accent))
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(l.subject, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                            Text(lessonTime(l), color = Color.White.copy(alpha = 0.7f))
-                        }
-                        IconButton(onClick = { onChange(lessons - l) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Удалить")
+                todays.forEachIndexed { idx, l ->
+                    if (idx > 0) {
+                        val prev = todays[idx - 1]
+                        val gap = l.startMin - prev.endMin
+                        if (gap > 0) item(key = "break${l.id}") { BreakRow(gap, prev.endMin, l.startMin) }
+                    }
+                    item(key = l.id) {
+                        GlassCard(snowSeed = l.id.toInt()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.width(5.dp).height(42.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(Color(colors[l.subject] ?: accent))
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        "${emojiOf(l.subject)}  ${l.subject}",
+                                        fontSize = 18.sp, fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(lessonTime(l), color = Color.White.copy(alpha = 0.7f))
+                                }
+                                IconButton(onClick = { onChange(lessons - l) }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Удалить")
+                                }
+                            }
                         }
                     }
-                }
                 }
             }
         }
@@ -417,10 +557,11 @@ fun ScheduleScreen(
     }
 
     if (showAdd) {
+        val day0 = day
         AddLessonDialog(
             onDismiss = { showAdd = false },
             onAdd = { subject, s, e, room ->
-                onChange(lessons + Lesson(System.currentTimeMillis(), day, subject, s, e, room))
+                onChange(lessons + Lesson(System.currentTimeMillis(), day0, subject, s, e, room))
                 showAdd = false
             }
         )
@@ -487,175 +628,63 @@ fun AddLessonDialog(onDismiss: () -> Unit, onAdd: (String, Int, Int, String) -> 
     )
 }
 
-// ───────────────────────── Виджет ─────────────────────────
+// ───────────────────────── Цвета приложения ─────────────────────────
 
-@Composable
-fun ColorGrid(selected: Int?, size: Dp = 40.dp, gap: Dp = 10.dp, onPick: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-        PRESETS.chunked(6).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                row.forEach { p ->
-                    val c = p.toInt()
-                    Box(
-                        Modifier.size(size).clip(CircleShape).background(Color(c))
-                            .then(if (selected == c) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
-                            .clickable { onPick(c) }
-                    )
-                }
-            }
-        }
-    }
+private fun wheelPick(p: Offset, size: IntSize): Pair<Float, Float> {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val dx = p.x - cx
+    val dy = p.y - cy
+    val r = minOf(cx, cy)
+    val ang = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+    val hue = (ang + 360f) % 360f
+    val sat = (sqrt(dx * dx + dy * dy) / r).coerceIn(0f, 1f)
+    return hue to sat
 }
 
+/** Цветовой круг: угол — оттенок, расстояние от центра — насыщенность. */
 @Composable
-fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
-    val ctx = LocalContext.current
-    var perSubject by remember { mutableStateOf(store.perSubject) }
-    var colors by remember { mutableStateOf(store.subjectColors()) }
-    var glass by remember { mutableFloatStateOf(store.glass / 100f) }
-    var editing by remember { mutableStateOf<String?>(null) }
-    val liquid = LocalGlass.current.liquid
-    val subjects = remember(lessons) { lessons.map { it.subject }.distinct() }
-    val baseHue = hsvOf(accent).first
-
-    fun refresh() = LessonWidgetProvider.refreshAll(ctx)
-
-    // что сейчас показал бы виджет
-    val now = LocalTime.now()
-    val st = ScheduleLogic.compute(lessons, LocalDate.now().dayOfWeek.value, now.hour * 60 + now.minute)
-    val shown = st.current ?: st.next
-    val pColor = if (perSubject && shown != null) colors[shown.subject] ?: accent else accent
-    val dark = androidx.core.graphics.ColorUtils.calculateLuminance(pColor) > 0.5
-    val tc = if (dark) Color(0xFF1B1B1B) else Color.White
-    val shape = RoundedCornerShape(22.dp)
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Твой виджет", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-
-        Box(
-            Modifier.fillMaxWidth()
-                .clip(shape)
-                .background(Color(pColor).copy(alpha = glass))
-                .then(if (liquid) Modifier.sheen(shape) else Modifier)
-                .padding(18.dp)
-        ) {
-            Column {
-                Text(if (st.current != null) "СЕЙЧАС" else "СЛЕДУЮЩИЙ УРОК",
-                    color = tc, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(shown?.subject ?: "Математика", color = tc, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(shown?.let { lessonTime(it) } ?: "08:00 — 08:40 · каб. 307", color = tc, fontSize = 16.sp)
-            }
-        }
-
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Свой цвет для каждого урока", fontWeight = FontWeight.SemiBold)
-                    Text("Виджет меняет цвет в зависимости от предмета",
-                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-                }
-                Switch(checked = perSubject, onCheckedChange = {
-                    perSubject = it
-                    store.perSubject = it
-                    refresh()
+fun ColorWheel(hue: Float, sat: Float, onChange: (Float, Float) -> Unit, onDone: () -> Unit) {
+    val cb by rememberUpdatedState(onChange)
+    val done by rememberUpdatedState(onDone)
+    val hueColors = remember { (0..12).map { Color.hsv((it * 30f) % 360f, 1f, 1f) } }
+    Canvas(
+        Modifier.size(240.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { p ->
+                    val (h, s) = wheelPick(p, size)
+                    cb(h, s)
+                    done()
                 })
             }
-        }
-
-        Text("Автоподборка цветов", fontWeight = FontWeight.SemiBold)
-        Text("Нажми на набор, и каждому предмету подберётся свой цвет.",
-            fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-        AutoPalettes.ALL.forEachIndexed { idx, p ->
-            GlassCard(Modifier.clickable {
-                store.applyPalette(idx, lessons)
-                colors = store.subjectColors()
-                perSubject = true
-                store.perSubject = true
-                refresh()
-                Toast.makeText(ctx, "Набор «${p.name}» применён", Toast.LENGTH_SHORT).show()
-            }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(p.name, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (i in 0 until 8) {
-                            Box(Modifier.size(26.dp).clip(CircleShape).background(Color(p.gen(i, baseHue))))
-                        }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { p ->
+                        val (h, s) = wheelPick(p, size)
+                        cb(h, s)
+                    },
+                    onDragEnd = { done() },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val (h, s) = wheelPick(change.position, size)
+                        cb(h, s)
                     }
-                }
+                )
             }
-        }
-
-        Text("Цвета предметов", fontWeight = FontWeight.SemiBold)
-        Text("Нажми на предмет, чтобы выбрать цвет вручную.",
-            fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-        GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                subjects.forEach { sbj ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { editing = sbj },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.size(28.dp).clip(CircleShape).background(Color(colors[sbj] ?: accent)))
-                        Spacer(Modifier.width(12.dp))
-                        Text(sbj)
-                    }
-                }
-            }
-        }
-
-        Text("Плотность фона: ${(glass * 100).toInt()}%")
-        Slider(
-            value = glass,
-            onValueChange = { glass = it },
-            onValueChangeFinished = {
-                store.glass = (glass * 100).toInt()
-                refresh()
-            },
-            valueRange = 0.3f..1f
+    ) {
+        val r = size.minDimension / 2f
+        val c = center
+        drawCircle(brush = Brush.sweepGradient(hueColors, center = c), radius = r, center = c)
+        drawCircle(
+            brush = Brush.radialGradient(listOf(Color.White, Color.Transparent), center = c, radius = r),
+            radius = r, center = c
         )
-
-        OutlinedButton(
-            onClick = {
-                val m = AppWidgetManager.getInstance(ctx)
-                if (m.isRequestPinAppWidgetSupported) {
-                    m.requestPinAppWidget(ComponentName(ctx, LessonWidgetProvider::class.java), null, null)
-                } else {
-                    Toast.makeText(ctx, "Зажми пустое место на рабочем столе → «Виджеты»", Toast.LENGTH_LONG).show()
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Добавить на рабочий экран") }
-    }
-
-    editing?.let { sbj ->
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(sbj) },
-            text = {
-                ColorGrid(selected = colors[sbj], size = 32.dp, gap = 6.dp) { c ->
-                    store.setSubjectColor(sbj, c)
-                    colors = store.subjectColors()
-                    refresh()
-                    editing = null
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    store.clearSubjectColor(sbj, lessons)
-                    colors = store.subjectColors()
-                    refresh()
-                    editing = null
-                }) { Text("Авто") }
-            },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Закрыть") } }
-        )
+        val ang = Math.toRadians(hue.toDouble()).toFloat()
+        val mp = Offset(c.x + cos(ang) * sat * r, c.y + sin(ang) * sat * r)
+        drawCircle(Color.White, radius = 13.dp.toPx(), center = mp, style = Stroke(3.dp.toPx()))
+        drawCircle(Color.hsv(hue.coerceIn(0f, 360f), sat.coerceIn(0f, 1f), 1f), radius = 10.dp.toPx(), center = mp)
     }
 }
-
-// ───────────────────────── Цвета приложения ─────────────────────────
 
 @Composable
 fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
@@ -669,10 +698,10 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
         onAccent(c, true)
     }
 
-    fun slide(h: Triple<Float, Float, Float>) {
+    fun slide(h: Triple<Float, Float, Float>, commit: Boolean) {
         hsv = h
         hex = toHex(colorOf(h))
-        onAccent(colorOf(h), false)
+        onAccent(colorOf(h), commit)
     }
 
     Column(
@@ -700,31 +729,25 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
             }
         }
 
-        Text("Готовые цвета")
-        ColorGrid(selected = color) { pick(it) }
-
-        Text("Свой цвет")
-        Text("Оттенок", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-        Slider(
-            value = hsv.first,
-            onValueChange = { slide(hsv.copy(first = it)) },
-            onValueChangeFinished = { onAccent(colorOf(hsv), true) },
-            valueRange = 0f..360f
-        )
-        Text("Насыщенность", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-        Slider(
-            value = hsv.second,
-            onValueChange = { slide(hsv.copy(second = it)) },
-            onValueChangeFinished = { onAccent(colorOf(hsv), true) },
-            valueRange = 0f..1f
-        )
+        Text("Цветовой круг")
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ColorWheel(
+                hue = hsv.first,
+                sat = hsv.second,
+                onChange = { h, s -> slide(Triple(h, s, hsv.third), false) },
+                onDone = { onAccent(colorOf(hsv), true) }
+            )
+        }
         Text("Яркость", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
         Slider(
             value = hsv.third,
-            onValueChange = { slide(hsv.copy(third = it)) },
+            onValueChange = { slide(hsv.copy(third = it), false) },
             onValueChangeFinished = { onAccent(colorOf(hsv), true) },
             valueRange = 0.1f..1f
         )
+
+        Text("Готовые цвета")
+        ColorGrid(selected = color) { pick(it) }
 
         OutlinedTextField(
             value = hex,
@@ -749,10 +772,14 @@ fun SettingsScreen(
     onBg: (Int) -> Unit,
     snow: Boolean,
     onSnow: (Boolean) -> Unit,
+    drifts: Boolean,
+    onDrifts: (Boolean) -> Unit,
     liquid: Boolean,
     onLiquid: (Boolean) -> Unit,
     glassUi: Float,
     onGlassUi: (Float) -> Unit,
+    appText: Float,
+    onAppText: (Float) -> Unit,
     onImported: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -807,8 +834,12 @@ fun SettingsScreen(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Падающий снег", Modifier.weight(1f))
+                    Text("Падающий снег на фоне", Modifier.weight(1f))
                     Switch(checked = snow, onCheckedChange = onSnow)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Сугробы на карточках", Modifier.weight(1f))
+                    Switch(checked = drifts, onCheckedChange = onDrifts)
                 }
             }
         }
@@ -818,13 +849,20 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Жидкое стекло", fontWeight = FontWeight.SemiBold)
-                        Text("Стеклянные плашки с бликом, в приложении и на виджете",
+                        Text("Выключено — обычный плотный фон. Стекло подстраивается под цвет фона",
                             fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
                     }
                     Switch(checked = liquid, onCheckedChange = onLiquid)
                 }
                 Text("Прозрачность стекла: ${(glassUi * 100).toInt()}%")
                 Slider(value = glassUi, onValueChange = onGlassUi, valueRange = 0.1f..0.6f)
+            }
+        }
+
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Размер текста в приложении: ${(appText * 100).toInt()}%", fontWeight = FontWeight.SemiBold)
+                Slider(value = appText, onValueChange = onAppText, valueRange = 0.8f..1.3f)
             }
         }
 
@@ -850,9 +888,10 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 1.3 — открытый проект. Исходный код лежит на GitHub.",
+            Text("Lesson Widget 1.4 — открытый проект. Исходный код лежит на GitHub.",
                 color = Color.White.copy(alpha = 0.7f))
         }
+        Spacer(Modifier.height(80.dp))
     }
 
     if (confirmReset) {
