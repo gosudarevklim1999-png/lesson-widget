@@ -1,6 +1,7 @@
 package com.example.lessonwidget
 
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
 import android.content.ComponentName
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,6 +56,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -120,6 +125,7 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
     var showFlakes by remember { mutableStateOf(store.wShowFlakes) }
     var photoVersion by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
+    val hasPhoto = remember(photoVersion) { store.hasPhoto() }
     val subjects = remember(lessons) { lessons.map { it.subject }.distinct() }
     val baseHue = hsvOf(accent).first
 
@@ -144,12 +150,15 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
     val data = ScheduleLogic.widgetData(lessons, LocalDate.now().dayOfWeek.value, now.hour * 60 + now.minute)
     val big = data.big
     val pColor = if (perSubject && big != null) colors[big.subject] ?: accent else accent
-    val effStyle = if (style == WidgetBg.PHOTO && !store.hasPhoto()) WidgetBg.GLASS else style
+    val effStyle = if (style == WidgetBg.PHOTO && !hasPhoto) WidgetBg.GLASS else style
     val textInt = WidgetBg.textColor(effStyle, pColor)
     val tc = Color(textInt)
     val lc = Color(WidgetBg.labelColor(effStyle, pColor, textInt))
-    val bmp = remember(style, corner, glass, pColor, photoVersion) {
-        WidgetBg.render(ctx, store, pColor, 300, 140)
+    // картинка фона рисуется в фоне и с небольшой задержкой, чтобы ползунки не тормозили
+    var bmp by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(style, corner, glass, pColor, photoVersion) {
+        delay(50)
+        bmp = withContext(Dispatchers.Default) { WidgetBg.render(ctx, store, pColor, 300, 140) }
     }
 
     Column(
@@ -160,12 +169,14 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
 
         // предварительный просмотр
         Box(Modifier.fillMaxWidth().aspectRatio(300f / 140f)) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize()
-            )
+            bmp?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             if (layout == 0) {
                 val cc = Cards.build(store, lessons, LocalDateTime.now())
                 Row(Modifier.fillMaxSize().padding(10.dp)) {
@@ -304,7 +315,7 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
                             FilterChip(
                                 selected = style == i,
                                 onClick = {
-                                    if (i == WidgetBg.PHOTO && !store.hasPhoto()) {
+                                    if (i == WidgetBg.PHOTO && !hasPhoto) {
                                         picker.launch("image/*")
                                     } else {
                                         style = i
@@ -319,7 +330,7 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { picker.launch("image/*") }) { Text("Своё фото") }
-                    if (store.hasPhoto()) {
+                    if (hasPhoto) {
                         OutlinedButton(onClick = {
                             store.clearPhoto()
                             if (style == WidgetBg.PHOTO) {

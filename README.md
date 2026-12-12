@@ -38,6 +38,8 @@ Kotlin, Jetpack Compose (Material 3), `AppWidgetProvider` + `RemoteViews`, `Alar
 
 Без Android Studio: вкладка **Actions** → последний запуск «Build APK» → внизу **Artifacts** → скачать APK (запускается сам после каждого push).
 
+В GitHub Actions собирается релизный APK (с R8): он заметно плавнее отладочного.
+
 APK из Android Studio: **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 
 ## Структура

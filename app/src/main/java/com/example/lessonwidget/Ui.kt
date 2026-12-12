@@ -59,8 +59,14 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -140,7 +146,8 @@ fun LessonTheme(accent: Color, content: @Composable () -> Unit) {
 // ───────────────────────── Жидкое стекло ─────────────────────────
 
 /** tint — цвет стекла (из цвета фона), base — подложка, чтобы снег за карточкой не просвечивал резко. */
-class GlassStyle(val liquid: Boolean, val alpha: Float, val tint: Color, val base: Color)
+@Immutable
+data class GlassStyle(val liquid: Boolean, val alpha: Float, val tint: Color, val base: Color)
 
 val LocalGlass = compositionLocalOf { GlassStyle(true, 0.28f, Color(0xFFBFD7EA), Color(0xFF12283D)) }
 val LocalSnowCaps = compositionLocalOf { true }
@@ -195,39 +202,48 @@ fun Modifier.glass(shape: Shape, g: GlassStyle): Modifier {
         .sheen(shape, g.tint)
 }
 
-/** Снежная шапка на верхнем крае карточки. */
-private fun Modifier.snowCap(seed: Int): Modifier = this.drawWithContent {
-    drawContent()
+/** Снежная шапка на верхнем крае карточки. Контур считается один раз и кэшируется. */
+private fun Modifier.snowCap(seed: Int): Modifier = this.drawWithCache {
     val w = size.width
     val corner = 22.dp.toPx()
     val x0 = corner * 0.7f
     val x1 = w - corner * 0.7f
-    if (x1 - x0 < 40f) return@drawWithContent
-    val rnd = Random(seed)
-    val cap = Path()
-    val base = 3.dp.toPx()
-    cap.moveTo(x0, base)
-    var x = x0
-    while (x < x1 - 1f) {
-        val nx = minOf(x + rnd.nextInt(20, 38).dp.toPx(), x1)
-        val hgt = rnd.nextInt(2, 8).dp.toPx()
-        cap.quadraticBezierTo((x + nx) / 2f, base - hgt * 2f, nx, base)
-        x = nx
+    var cap: Path? = null
+    if (x1 - x0 >= 40f) {
+        val rnd = Random(seed)
+        val p = Path()
+        val base = 3.dp.toPx()
+        p.moveTo(x0, base)
+        var x = x0
+        while (x < x1 - 1f) {
+            val nx = minOf(x + rnd.nextInt(20, 38).dp.toPx(), x1)
+            val hgt = rnd.nextInt(2, 8).dp.toPx()
+            p.quadraticBezierTo((x + nx) / 2f, base - hgt * 2f, nx, base)
+            x = nx
+        }
+        val bottomBase = 10.dp.toPx()
+        p.lineTo(x1, bottomBase)
+        x = x1
+        while (x > x0 + 1f) {
+            val nx = maxOf(x - rnd.nextInt(14, 30).dp.toPx(), x0)
+            val dep = rnd.nextInt(2, 7).dp.toPx()
+            p.quadraticBezierTo((x + nx) / 2f, bottomBase + dep * 2f, nx, bottomBase)
+            x = nx
+        }
+        p.close()
+        cap = p
     }
-    val bottomBase = 10.dp.toPx()
-    cap.lineTo(x1, bottomBase)
-    x = x1
-    while (x > x0 + 1f) {
-        val nx = maxOf(x - rnd.nextInt(14, 30).dp.toPx(), x0)
-        val dep = rnd.nextInt(2, 7).dp.toPx()
-        cap.quadraticBezierTo((x + nx) / 2f, bottomBase + dep * 2f, nx, bottomBase)
-        x = nx
+    val shift = 2.5.dp.toPx()
+    val shadow = Color(0xFF9DB8D6).copy(alpha = 0.55f)
+    val snow = Color.White.copy(alpha = 0.96f)
+    onDrawWithContent {
+        drawContent()
+        val c = cap
+        if (c != null) {
+            translate(top = shift) { drawPath(c, shadow) }
+            drawPath(c, snow)
+        }
     }
-    cap.close()
-    translate(top = 2.5.dp.toPx()) {
-        drawPath(cap, Color(0xFF9DB8D6).copy(alpha = 0.55f))
-    }
-    drawPath(cap, Color.White.copy(alpha = 0.96f))
 }
 
 @Composable
@@ -322,8 +338,23 @@ private fun DrawScope.drawFlake(cx: Float, cy: Float, r: Float, rotDeg: Float, a
     }
 }
 
+private const val SPRITE_PX = 128
+
+/** Снежинка рисуется один раз в картинку, дальше только копируется. Так плавно даже на слабых телефонах. */
+private fun makeFlakeSprite(): ImageBitmap {
+    val bmp = ImageBitmap(SPRITE_PX, SPRITE_PX)
+    val canvas = androidx.compose.ui.graphics.Canvas(bmp)
+    CanvasDrawScope().draw(
+        Density(1f), LayoutDirection.Ltr, canvas, Size(SPRITE_PX.toFloat(), SPRITE_PX.toFloat())
+    ) {
+        drawFlake(SPRITE_PX / 2f, SPRITE_PX / 2f, SPRITE_PX / 2f - 4f, 0f, 1f)
+    }
+    return bmp
+}
+
 @Composable
 fun SnowOverlay() {
+    val sprite = remember { makeFlakeSprite() }
     val t by rememberInfiniteTransition(label = "snow").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -341,7 +372,14 @@ fun SnowOverlay() {
             if (f.sizeDp < 6f) {
                 drawCircle(Color.White.copy(alpha = f.alpha), radius = r * 0.5f, center = Offset(x, y))
             } else {
-                drawFlake(x, y, r, f.rot0 + 360f * t * f.rotDir, f.alpha)
+                rotate(f.rot0 + 360f * t * f.rotDir, pivot = Offset(x, y)) {
+                    drawImage(
+                        image = sprite,
+                        dstOffset = IntOffset((x - r).toInt(), (y - r).toInt()),
+                        dstSize = IntSize((2 * r).toInt(), (2 * r).toInt()),
+                        alpha = f.alpha
+                    )
+                }
             }
         }
     }
@@ -438,8 +476,10 @@ fun AppRoot() {
                                     1 -> WidgetScreen(store, lessons, accent)
                                     2 -> ColorsScreen(accent) { c, commitIt ->
                                         accent = c
-                                        store.widgetColor = c
-                                        if (commitIt) LessonWidgetProvider.refreshAll(ctx)
+                                        if (commitIt) {
+                                            store.widgetColor = c
+                                            LessonWidgetProvider.refreshAll(ctx)
+                                        }
                                     }
                                     else -> SettingsScreen(
                                         store = store,
@@ -888,7 +928,7 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 1.5 — открытый проект. Исходный код лежит на GitHub.",
+            Text("Lesson Widget 1.6 — открытый проект. Исходный код лежит на GitHub.",
                 color = Color.White.copy(alpha = 0.7f))
         }
         Spacer(Modifier.height(80.dp))
