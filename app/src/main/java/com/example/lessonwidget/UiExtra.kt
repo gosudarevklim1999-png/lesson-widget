@@ -238,6 +238,30 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
         }
     }
 
+    fun openNerd() {
+        val q = input.trim()
+        if (q.isNotEmpty()) {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Вопрос", q))
+            Toast.makeText(ctx, "Вопрос скопирован. Вставь его в Nerd AI", Toast.LENGTH_LONG).show()
+        }
+        try {
+            val launch = ctx.packageManager.getLaunchIntentForPackage("com.codeway.homework")
+            if (launch != null) {
+                ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else {
+                ctx.startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=com.codeway.homework")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        } catch (e: Exception) {
+            Toast.makeText(ctx, "Не удалось открыть Nerd AI", Toast.LENGTH_LONG).show()
+        }
+    }
+
     LaunchedEffect(msgs.size) {
         if (msgs.isNotEmpty()) listState.animateScrollToItem(msgs.size - 1)
     }
@@ -284,13 +308,17 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Button(onClick = { ask(input) }) { Text("Ок") }
         }
-        OutlinedButton(
-            onClick = { askAi() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-        ) { Text("Спросить ИИ (DeepSeek)") }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = { askAi() }, modifier = Modifier.weight(1f)) { Text("ИИ: DeepSeek") }
+            OutlinedButton(onClick = { openNerd() }, modifier = Modifier.weight(1f)) { Text("ИИ: Nerd AI") }
+        }
         Text(
-            "Копирует расписание и твой вопрос и открывает чат. Вставь сообщение и отправь. " +
-                "Не пиши в чат личное: сервис сторонний.",
+            "DeepSeek: копирует расписание и вопрос и открывает чат. " +
+                "Nerd AI: копирует вопрос и открывает приложение (нужно установить отдельно). " +
+                "Вставь сообщение и отправь. Не пиши личное: это сторонние сервисы.",
             fontSize = 11.sp,
             color = Color.White.copy(alpha = 0.6f),
             modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp)
