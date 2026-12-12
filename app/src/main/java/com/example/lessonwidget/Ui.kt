@@ -416,6 +416,7 @@ fun AppRoot() {
         "Расписание" to Icons.Default.DateRange,
         "Виджет" to Icons.Default.Widgets,
         "Оценки" to Icons.Default.Star,
+        "ДЗ" to Icons.Default.Schedule,
         "Цвета" to Icons.Default.Palette,
         "Настройки" to Icons.Default.Settings
     )
@@ -483,7 +484,8 @@ fun AppRoot() {
                                     ) { commit(it) }
                                     1 -> WidgetScreen(store, lessons, accent)
                                     2 -> GradesScreen(store, lessons)
-                                    3 -> ColorsScreen(accent) { c, commitIt ->
+                                    3 -> HomeworkScreen(lessons)
+                                    4 -> ColorsScreen(accent) { c, commitIt ->
                                         accent = c
                                         if (commitIt) {
                                             store.widgetColor = c
