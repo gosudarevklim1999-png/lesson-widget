@@ -3,6 +3,7 @@ package com.example.lessonwidget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -400,6 +402,8 @@ fun AppRoot() {
     var liquid by remember { mutableStateOf(store.liquid) }
     var glassUi by remember { mutableFloatStateOf(store.glassUi / 100f) }
     var appText by remember { mutableFloatStateOf(store.appText / 100f) }
+    var showHelper by remember { mutableStateOf(false) }
+    BackHandler(enabled = showHelper) { showHelper = false }
 
     fun commit(new: List<Lesson>) {
         lessons = new
@@ -411,6 +415,7 @@ fun AppRoot() {
     val tabs = listOf(
         "Расписание" to Icons.Default.DateRange,
         "Виджет" to Icons.Default.Widgets,
+        "Оценки" to Icons.Default.Star,
         "Цвета" to Icons.Default.Palette,
         "Настройки" to Icons.Default.Settings
     )
@@ -445,7 +450,7 @@ fun AppRoot() {
                                 tabs.forEachIndexed { i, (title, icon) ->
                                     NavigationBarItem(
                                         selected = tab == i,
-                                        onClick = { tab = i },
+                                        onClick = { tab = i; showHelper = false },
                                         icon = { Icon(icon, contentDescription = title) },
                                         label = { Text(title, fontSize = 11.sp) }
                                     )
@@ -454,7 +459,9 @@ fun AppRoot() {
                         }
                     ) { padding ->
                         Box(Modifier.padding(padding).fillMaxSize()) {
-                            AnimatedContent(
+                            if (showHelper) {
+                                HelperScreen(lessons) { showHelper = false }
+                            } else AnimatedContent(
                                 targetState = tab,
                                 transitionSpec = {
                                     (fadeIn(tween(280)) + slideInVertically(tween(280)) { it / 24 }) togetherWith
@@ -471,10 +478,12 @@ fun AppRoot() {
                                             val m = store.subjectEmojis()
                                             val f: (String) -> String = { s -> m[s] ?: Emojis.auto(s) }
                                             f
-                                        }
+                                        },
+                                        onHelper = { showHelper = true }
                                     ) { commit(it) }
                                     1 -> WidgetScreen(store, lessons, accent)
-                                    2 -> ColorsScreen(accent) { c, commitIt ->
+                                    2 -> GradesScreen(store, lessons)
+                                    3 -> ColorsScreen(accent) { c, commitIt ->
                                         accent = c
                                         if (commitIt) {
                                             store.widgetColor = c
@@ -523,14 +532,21 @@ fun ScheduleScreen(
     colors: Map<String, Int>,
     accent: Int,
     emojiOf: (String) -> String,
+    onHelper: () -> Unit,
     onChange: (List<Lesson>) -> Unit
 ) {
     var day by remember { mutableIntStateOf(minOf(LocalDate.now().dayOfWeek.value, 7)) }
     var showAdd by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        Text("Моё расписание", fontSize = 26.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Моё расписание", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f))
+            TextButton(onClick = onHelper) { Text("💬 Помощник") }
+        }
         ScrollableTabRow(
             selectedTabIndex = day - 1,
             containerColor = Color.Transparent,
@@ -928,7 +944,7 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 1.6 — открытый проект. Исходный код лежит на GitHub.",
+            Text("Lesson Widget 1.7 — открытый проект. Исходный код лежит на GitHub.",
                 color = Color.White.copy(alpha = 0.7f))
         }
         Spacer(Modifier.height(80.dp))

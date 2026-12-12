@@ -198,6 +198,52 @@ class ScheduleStore(context: Context) {
         get() = prefs.getBoolean("drifts", true)
         set(v) = prefs.edit().putBoolean("drifts", v).apply()
 
+    // ── Оценки ──
+    /** Округлять четвертную от 0,6 (строго), а не от 0,5. */
+    var gradeStrict: Boolean
+        get() = prefs.getBoolean("grade_strict", false)
+        set(v) = prefs.edit().putBoolean("grade_strict", v).apply()
+
+    fun grades(): Map<String, List<Grade>> {
+        val raw = prefs.getString("grades", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            o.keys().asSequence().associateWith { k ->
+                val arr = o.getJSONArray(k)
+                (0 until arr.length()).map { i ->
+                    val p = arr.getJSONArray(i)
+                    Grade(p.getInt(0), p.getInt(1))
+                }
+            }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveGrades(m: Map<String, List<Grade>>) {
+        val o = JSONObject()
+        m.forEach { (k, list) ->
+            val arr = JSONArray()
+            list.forEach { arr.put(JSONArray().put(it.value).put(it.weight)) }
+            o.put(k, arr)
+        }
+        prefs.edit().putString("grades", o.toString()).apply()
+    }
+
+    fun addGrade(subject: String, value: Int, weight: Int) {
+        val m = grades().toMutableMap()
+        m[subject] = (m[subject] ?: emptyList()) + Grade(value, weight)
+        saveGrades(m)
+    }
+
+    fun removeGrade(subject: String, index: Int) {
+        val m = grades().toMutableMap()
+        val list = (m[subject] ?: return).toMutableList()
+        if (index in list.indices) list.removeAt(index)
+        m[subject] = list
+        saveGrades(m)
+    }
+
     // ── Смайлики предметов ──
     fun subjectEmojis(): Map<String, String> {
         val raw = prefs.getString("subject_emojis", null) ?: return emptyMap()
@@ -587,5 +633,54 @@ object Cards {
             big, d.cur, label, date, store.emojiFor(big.subject), big.subject, sub,
             "${fmt(big.startMin)} — ${fmt(big.endMin)}", pill, nowSubject, nowSub, following
         )
+    }
+}
+
+class Grade(val value: Int, val weight: Int)
+
+object GradeMath {
+    fun avg(list: List<Grade>): Double? {
+        val w = list.sumOf { it.weight }
+        if (w == 0) return null
+        return list.sumOf { it.value * it.weight }.toDouble() / w
+    }
+
+    /** Четвертная оценка из среднего. strict — округлять от 0,6. */
+    fun rounded(avg: Double, strict: Boolean): Int {
+        val th = if (strict) 0.6 else 0.5
+        val fl = kotlin.math.floor(avg)
+        return (if (avg - fl + 1e-9 >= th) fl + 1 else fl).toInt()
+    }
+
+    /** Сколько пятёрок (с весом 1) нужно, чтобы выйти на оценку target. */
+    fun need(list: List<Grade>, target: Int, strict: Boolean): Int {
+        val t = target - (if (strict) 0.4 else 0.5)
+        val w = list.sumOf { it.weight }
+        val s = list.sumOf { it.value * it.weight }
+        if (w == 0) return 1
+        if (s.toDouble() / w + 1e-9 >= t) return 0
+        return kotlin.math.ceil((t * w - s) / (5 - t) - 1e-9).toInt()
+    }
+
+    fun text(x: Double): String = "%.2f".format(java.util.Locale.US, x).replace('.', ',')
+}
+
+/** Расписание обычным текстом: для помощника и для вставки в чат. */
+object ScheduleText {
+    val DAY_FULL = listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+
+    fun build(lessons: List<Lesson>): String {
+        val sb = StringBuilder("Моё школьное расписание:\n")
+        for (d in 1..7) {
+            val list = lessons.filter { it.day == d }.sortedBy { it.startMin }
+            if (list.isEmpty()) continue
+            sb.append(DAY_FULL[d - 1]).append(": ")
+            sb.append(list.joinToString("; ") {
+                "${fmt(it.startMin)}–${fmt(it.endMin)} ${it.subject}" +
+                    if (it.room.isNotBlank()) " (каб. ${it.room})" else ""
+            })
+            sb.append("\n")
+        }
+        return sb.toString().trim()
     }
 }
