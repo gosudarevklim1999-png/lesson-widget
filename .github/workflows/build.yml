@@ -10,6 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download greeting font (optional)
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          curl -fL "https://raw.githubusercontent.com/google/fonts/main/ofl/marckscript/MarckScript-Regular.ttf" -o app/src/main/assets/fonts/hello.ttf \
+            || curl -fL "https://raw.githubusercontent.com/google/fonts/main/ofl/pacifico/Pacifico-Regular.ttf" -o app/src/main/assets/fonts/hello.ttf \
+            || echo "Font was not downloaded, italic fallback will be used"
+          [ -s app/src/main/assets/fonts/hello.ttf ] || rm -f app/src/main/assets/fonts/hello.ttf
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

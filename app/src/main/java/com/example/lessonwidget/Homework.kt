@@ -1,14 +1,30 @@
 package com.example.lessonwidget
 
 import android.content.Context
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
@@ -40,7 +56,7 @@ class HomeworkStore(context: Context) {
                     done = item.optBoolean("done", false)
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             emptyList()
         }
     }
@@ -62,103 +78,113 @@ class HomeworkStore(context: Context) {
 
 @Composable
 fun HomeworkScreen(lessons: List<Lesson>) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val store = remember { HomeworkStore(context) }
     var tasks by remember { mutableStateOf(store.load()) }
     var subject by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var dueDate by remember { mutableStateOf("") }
+    val subjects = remember(lessons) { lessons.map { it.subject }.distinct() }
 
     fun update(newTasks: List<HomeworkTask>) {
         tasks = newTasks
         store.save(newTasks)
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(16.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Домашние задания", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        item { Text("Домашние задания", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
 
-        OutlinedTextField(
-            value = subject,
-            onValueChange = { subject = it },
-            label = { Text("Предмет") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            label = { Text("Что задали?") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = dueDate,
-            onValueChange = { dueDate = it },
-            label = { Text("Срок (например, 15.12.2026)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Button(
-            onClick = {
-                if (subject.isNotBlank() && description.isNotBlank()) {
-                    update(tasks + HomeworkTask(
-                        id = System.currentTimeMillis(),
-                        subject = subject.trim(),
-                        description = description.trim(),
-                        dueDate = dueDate.trim()
-                    ))
-                    subject = ""
-                    description = ""
-                    dueDate = ""
+        item {
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Новое задание", fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(subjects) { s ->
+                            FilterChip(
+                                selected = subject == s,
+                                onClick = { subject = s },
+                                label = { Text(s) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = subject,
+                        onValueChange = { subject = it },
+                        label = { Text("Предмет") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Что задали?") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = dueDate,
+                        onValueChange = { dueDate = it },
+                        label = { Text("Срок (например, 15.12.2026)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            if (subject.isNotBlank() && description.isNotBlank()) {
+                                update(
+                                    tasks + HomeworkTask(
+                                        id = System.currentTimeMillis(),
+                                        subject = subject.trim(),
+                                        description = description.trim(),
+                                        dueDate = dueDate.trim()
+                                    )
+                                )
+                                subject = ""
+                                description = ""
+                                dueDate = ""
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Добавить задание") }
                 }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Добавить задание")
+            }
         }
-
-        HorizontalDivider()
 
         if (tasks.isEmpty()) {
-            Text("Пока заданий нет")
+            item {
+                Text(
+                    "Пока заданий нет. Их можно добавить вручную или через «Поделиться» из школьного приложения.",
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+            }
         }
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(tasks, key = { it.id }) { task ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(task.subject, fontWeight = FontWeight.Bold)
-                        Text(task.description)
-                        if (task.dueDate.isNotBlank()) {
-                            Text("Срок: ${task.dueDate}")
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TextButton(onClick = {
-                                update(tasks.map {
-                                    if (it.id == task.id) it.copy(done = !it.done) else it
-                                })
-                            }) {
-                                Text(if (task.done) "Вернуть" else "Выполнено")
-                            }
-                            TextButton(onClick = {
-                                update(tasks.filterNot { it.id == task.id })
-                            }) {
-                                Text("Удалить", color = Color.Red)
-                            }
-                        }
-                        if (task.done) {
-                            Text("✓ Выполнено", color = Color(0xFF4CAF50))
-                        }
+        items(tasks.filter { !it.done } + tasks.filter { it.done }, key = { it.id }) { task ->
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        Emojis.auto(task.subject) + "  " + task.subject,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
+                    )
+                    Text(
+                        task.description,
+                        textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                        color = Color.White.copy(alpha = if (task.done) 0.5f else 1f)
+                    )
+                    if (task.dueDate.isNotBlank()) {
+                        Text("Срок: ${task.dueDate}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            update(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it })
+                        }) { Text(if (task.done) "Вернуть" else "Выполнено") }
+                        TextButton(onClick = {
+                            update(tasks.filterNot { it.id == task.id })
+                        }) { Text("Удалить", color = Color(0xFFFF6B6B)) }
                     }
                 }
             }

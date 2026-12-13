@@ -4,9 +4,15 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,17 +46,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
+import kotlinx.coroutines.delay
 
 private fun fives(n: Int): String = when {
     n % 100 in 11..14 -> "пятёрок"
@@ -68,8 +83,6 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     var version by remember { mutableIntStateOf(0) }
     var weight by remember { mutableIntStateOf(1) }
     var strict by remember { mutableStateOf(store.gradeStrict) }
-    var attendanceVersion by remember { mutableIntStateOf(0) }
-    var attendanceDate by remember { mutableStateOf(java.time.LocalDate.now()) }
     val all = remember(version) { store.grades() }
     val sel = selected?.takeIf { it in subjects } ?: subjects.firstOrNull()
     val list: List<Grade> = (if (sel != null) all[sel] else null) ?: emptyList()
@@ -175,104 +188,6 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
                 }
             }
 
-
-            // ── Посещаемость ──
-            val attendance = remember(attendanceVersion) {
-                store.attendanceRecords()
-            }
-            val dayLessons = lessons
-                .filter { it.day == attendanceDate.dayOfWeek.value }
-                .sortedBy { it.startMin }
-            val dateKey = attendanceDate.toString()
-            val dayRecords = attendance.filter { it.date == dateKey }
-            val markedCount = attendance.size
-            val presentCount = attendance.count { it.present }
-            val percent = if (markedCount > 0) presentCount * 100 / markedCount else 0
-
-            GlassCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Посещаемость", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { attendanceDate = attendanceDate.minusDays(1) }) {
-                            Text("←")
-                        }
-                        Text(
-                            "%02d.%02d.%04d".format(
-                                attendanceDate.dayOfMonth,
-                                attendanceDate.monthValue,
-                                attendanceDate.year
-                            ),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        TextButton(onClick = { attendanceDate = attendanceDate.plusDays(1) }) {
-                            Text("→")
-                        }
-                    }
-
-                    if (dayLessons.isEmpty()) {
-                        Text("На этот день уроков в расписании нет.")
-                    } else {
-                        dayLessons.forEach { lesson ->
-                            val record = dayRecords.firstOrNull {
-                                it.lessonId == lesson.id
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(
-                                    "${lesson.subject} · ${fmt(lesson.startMin)}",
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            store.setAttendance(dateKey, lesson, true)
-                                            attendanceVersion++
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(if (record?.present == true) "✓ Был" else "Был")
-                                    }
-                                    OutlinedButton(
-                                        onClick = {
-                                            store.setAttendance(dateKey, lesson, false)
-                                            attendanceVersion++
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(if (record?.present == false) "✓ Пропуск" else "Пропуск")
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            store.setAttendance(dateKey, lesson, null)
-                                            attendanceVersion++
-                                        },
-                                        enabled = record != null
-                                    ) {
-                                        Text("Сброс")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Text(
-                        "Всего отмечено: $markedCount · Был: $presentCount · Пропусков: ${markedCount - presentCount}"
-                    )
-                    Text(
-                        "Посещаемость: ${if (markedCount > 0) "$percent%" else "пока нет данных"}",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
             val avgs = all.mapNotNull { (_, l) -> GradeMath.avg(l) }
             if (avgs.isNotEmpty()) {
                 Text("Средний балл по всем предметам: ${GradeMath.text(avgs.average())}",
@@ -312,6 +227,7 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val msgs = remember { mutableStateListOf<Pair<Boolean, String>>() }
     var input by remember { mutableStateOf("") }
+    var withSchedule by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
 
     fun ask(text: String) {
@@ -324,7 +240,10 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
 
     fun askAi() {
         val q = input.trim().ifEmpty { "(напиши свой вопрос здесь)" }
-        val text = ScheduleText.build(lessons) + "\n\nВопрос: " + q
+        // сначала вопрос, потом (по желанию) расписание для справки
+        val text = if (withSchedule)
+            q + "\n\nДля справки, моё расписание:\n" + ScheduleText.build(lessons).substringAfter("\n")
+        else q
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("Расписание", text))
         Toast.makeText(ctx, "Скопировано. Вставь сообщение в чат", Toast.LENGTH_LONG).show()
@@ -410,18 +329,80 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Добавлять расписание к вопросу для DeepSeek", Modifier.weight(1f), fontSize = 13.sp)
+            Switch(checked = withSchedule, onCheckedChange = { withSchedule = it })
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(onClick = { askAi() }, modifier = Modifier.weight(1f)) { Text("ИИ: DeepSeek") }
             OutlinedButton(onClick = { openNerd() }, modifier = Modifier.weight(1f)) { Text("ИИ: Nerd AI") }
         }
         Text(
-            "DeepSeek: копирует расписание и вопрос и открывает чат. " +
+            "DeepSeek: копирует вопрос (и расписание, если включено) и открывает чат. " +
                 "Nerd AI: копирует вопрос и открывает приложение (нужно установить отдельно). " +
                 "Вставь сообщение и отправь. Не пиши личное: это сторонние сервисы.",
             fontSize = 11.sp,
             color = Color.White.copy(alpha = 0.6f),
             modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp)
+        )
+    }
+}
+
+// ───────────────────────── Приветствие при запуске ─────────────────────────
+
+/** Приветствие как на iPhone: слова по очереди «пишутся» слева направо. Нажми, чтобы пропустить. */
+@Composable
+fun GreetingOverlay(top: Color, bottom: Color, modifier: Modifier = Modifier, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    // рукописный шрифт подкладывается при сборке; если его нет, используется курсив
+    val family = remember {
+        try {
+            FontFamily(Typeface.createFromAsset(ctx.assets, "fonts/hello.ttf"))
+        } catch (e: Exception) {
+            null
+        }
+    }
+    val words = listOf("Привет", "Здравствуйте")
+    var index by remember { mutableIntStateOf(0) }
+    val reveal = remember { Animatable(0f) }
+    val fade = remember { Animatable(1f) }
+    val done by rememberUpdatedState(onDone)
+
+    LaunchedEffect(Unit) {
+        for (i in words.indices) {
+            index = i
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(900, easing = LinearOutSlowInEasing))
+            delay(300)
+        }
+        fade.animateTo(0f, tween(400))
+        done()
+    }
+
+    Box(
+        modifier.fillMaxSize()
+            .graphicsLayer { alpha = fade.value }
+            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { done() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            words[index],
+            style = TextStyle(
+                brush = Brush.linearGradient(
+                    listOf(Color(0xFFFFB347), Color(0xFFFF6B6B), Color(0xFFB57BFF), Color(0xFF4FC3F7))
+                ),
+                fontSize = 58.sp,
+                fontFamily = family ?: FontFamily.Serif,
+                fontStyle = if (family == null) FontStyle.Italic else FontStyle.Normal
+            ),
+            modifier = Modifier.drawWithContent {
+                clipRect(right = size.width * reveal.value) { this@drawWithContent.drawContent() }
+            }
         )
     }
 }

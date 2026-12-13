@@ -193,6 +193,11 @@ class ScheduleStore(context: Context) {
         get() = prefs.getInt("app_text", 100)
         set(v) = prefs.edit().putInt("app_text", v.coerceIn(80, 130)).apply()
 
+    /** Приветствие при запуске приложения. */
+    var greeting: Boolean
+        get() = prefs.getBoolean("greeting", true)
+        set(v) = prefs.edit().putBoolean("greeting", v).apply()
+
     /** Сугробы на карточках и внизу экрана. */
     var drifts: Boolean
         get() = prefs.getBoolean("drifts", true)
@@ -379,55 +384,7 @@ class ScheduleStore(context: Context) {
     } catch (e: Exception) {
         false
     }
-
-    // ── Посещаемость ──
-
-    fun attendanceRecords(): List<AttendanceRecord> {
-        val raw = prefs.getString("attendance", null) ?: return emptyList()
-        return try {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                AttendanceRecord(
-                    o.getString("date"),
-                    o.getLong("lessonId"),
-                    o.getString("subject"),
-                    o.getBoolean("present")
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
-
-    fun setAttendance(date: String, lesson: Lesson, present: Boolean?) {
-        val records = attendanceRecords()
-            .filterNot { it.date == date && it.lessonId == lesson.id }
-            .toMutableList()
-
-        if (present != null) {
-            records.add(AttendanceRecord(date, lesson.id, lesson.subject, present))
-        }
-
-        val arr = JSONArray()
-        records.forEach {
-            arr.put(JSONObject()
-                .put("date", it.date)
-                .put("lessonId", it.lessonId)
-                .put("subject", it.subject)
-                .put("present", it.present))
-        }
-        prefs.edit().putString("attendance", arr.toString()).apply()
-    }
-
 }
-
-data class AttendanceRecord(
-    val date: String,
-    val lessonId: Long,
-    val subject: String,
-    val present: Boolean
-)
 
 /** Расписание 6М (по скриншотам из школьного приложения). */
 object DefaultSchedule {

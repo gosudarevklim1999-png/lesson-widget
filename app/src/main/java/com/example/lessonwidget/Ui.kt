@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
@@ -62,6 +63,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -394,7 +397,7 @@ fun AppRoot() {
     val ctx = LocalContext.current
     val store = remember { ScheduleStore(ctx) }
     var lessons by remember { mutableStateOf(store.loadLessons()) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(MainActivity.openTab.also { MainActivity.openTab = 0 }) }
     var bg by remember { mutableIntStateOf(store.bgTheme.coerceIn(0, BG_THEMES.lastIndex)) }
     var snow by remember { mutableStateOf(store.snow) }
     var drifts by remember { mutableStateOf(store.drifts) }
@@ -403,6 +406,8 @@ fun AppRoot() {
     var glassUi by remember { mutableFloatStateOf(store.glassUi / 100f) }
     var appText by remember { mutableFloatStateOf(store.appText / 100f) }
     var showHelper by remember { mutableStateOf(false) }
+    var greetingOn by remember { mutableStateOf(store.greeting) }
+    var showGreeting by rememberSaveable { mutableStateOf(store.greeting && !MainActivity.skipGreeting) }
     BackHandler(enabled = showHelper) { showHelper = false }
 
     fun commit(new: List<Lesson>) {
@@ -416,7 +421,7 @@ fun AppRoot() {
         "Расписание" to Icons.Default.DateRange,
         "Виджет" to Icons.Default.Widgets,
         "Оценки" to Icons.Default.Star,
-        "ДЗ" to Icons.Default.Schedule,
+        "ДЗ" to Icons.Default.Edit,
         "Цвета" to Icons.Default.Palette,
         "Настройки" to Icons.Default.Settings
     )
@@ -438,6 +443,9 @@ fun AppRoot() {
                     if (snow && drifts) {
                         SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp))
                     }
+                    if (showGreeting) {
+                        GreetingOverlay(top, bottom, Modifier.zIndex(10f)) { showGreeting = false }
+                    }
                     Scaffold(
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
@@ -453,7 +461,7 @@ fun AppRoot() {
                                         selected = tab == i,
                                         onClick = { tab = i; showHelper = false },
                                         icon = { Icon(icon, contentDescription = title) },
-                                        label = { Text(title, fontSize = 11.sp) }
+                                        label = { Text(title, fontSize = 10.sp, maxLines = 1, softWrap = false) }
                                     )
                                 }
                             }
@@ -501,6 +509,8 @@ fun AppRoot() {
                                         onSnow = { snow = it; store.snow = it },
                                         drifts = drifts,
                                         onDrifts = { drifts = it; store.drifts = it },
+                                        greeting = greetingOn,
+                                        onGreeting = { greetingOn = it; store.greeting = it },
                                         liquid = liquid,
                                         onLiquid = {
                                             liquid = it
@@ -832,6 +842,8 @@ fun SettingsScreen(
     onSnow: (Boolean) -> Unit,
     drifts: Boolean,
     onDrifts: (Boolean) -> Unit,
+    greeting: Boolean,
+    onGreeting: (Boolean) -> Unit,
     liquid: Boolean,
     onLiquid: (Boolean) -> Unit,
     glassUi: Float,
@@ -899,6 +911,10 @@ fun SettingsScreen(
                     Text("Сугробы на карточках", Modifier.weight(1f))
                     Switch(checked = drifts, onCheckedChange = onDrifts)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Приветствие при запуске", Modifier.weight(1f))
+                    Switch(checked = greeting, onCheckedChange = onGreeting)
+                }
             }
         }
 
@@ -946,7 +962,7 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 1.8 — открытый проект. Исходный код лежит на GitHub.",
+            Text("Lesson Widget 1.9 — открытый проект. Исходный код лежит на GitHub.",
                 color = Color.White.copy(alpha = 0.7f))
         }
         Spacer(Modifier.height(80.dp))
