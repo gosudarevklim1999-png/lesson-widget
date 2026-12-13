@@ -354,9 +354,18 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
 
 // ───────────────────────── Приветствие при запуске ─────────────────────────
 
-/** Приветствие как на iPhone: слова по очереди «пишутся» слева направо. Нажми, чтобы пропустить. */
+/**
+ * Приветствие на плашке из жидкого стекла. За ней приложение размыто.
+ * Слово «пишется» слева направо. Нажми, чтобы пропустить.
+ */
 @Composable
-fun GreetingOverlay(top: Color, bottom: Color, modifier: Modifier = Modifier, onDone: () -> Unit) {
+fun GreetingOverlay(
+    top: Color,
+    bottom: Color,
+    modifier: Modifier = Modifier,
+    onFade: () -> Unit = {},
+    onDone: () -> Unit
+) {
     val ctx = LocalContext.current
     // рукописный шрифт подкладывается при сборке; если его нет, используется курсив
     val family = remember {
@@ -366,43 +375,49 @@ fun GreetingOverlay(top: Color, bottom: Color, modifier: Modifier = Modifier, on
             null
         }
     }
-    val words = listOf("Привет", "Здравствуйте")
-    var index by remember { mutableIntStateOf(0) }
     val reveal = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     val done by rememberUpdatedState(onDone)
+    val fading by rememberUpdatedState(onFade)
+    val g = LocalGlass.current
 
     LaunchedEffect(Unit) {
-        for (i in words.indices) {
-            index = i
-            reveal.snapTo(0f)
-            reveal.animateTo(1f, tween(900, easing = LinearOutSlowInEasing))
-            delay(300)
-        }
-        fade.animateTo(0f, tween(400))
+        reveal.animateTo(1f, tween(1300, easing = LinearOutSlowInEasing))
+        delay(700)
+        fading()
+        fade.animateTo(0f, tween(500))
         done()
     }
 
     Box(
         modifier.fillMaxSize()
             .graphicsLayer { alpha = fade.value }
-            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .background(Brush.verticalGradient(listOf(top.copy(alpha = 0.38f), bottom.copy(alpha = 0.38f))))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { done() },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            words[index],
-            style = TextStyle(
-                brush = Brush.linearGradient(
-                    listOf(Color(0xFFFFB347), Color(0xFFFF6B6B), Color(0xFFB57BFF), Color(0xFF4FC3F7))
+        Box(
+            Modifier
+                .padding(20.dp)
+                .glass(RoundedCornerShape(40.dp), GlassStyle(true, 0.34f, g.tint, g.base))
+                .padding(horizontal = 24.dp, vertical = 30.dp)
+        ) {
+            Text(
+                "Здравствуйте",
+                maxLines = 1,
+                softWrap = false,
+                style = TextStyle(
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFFFFB347), Color(0xFFFF6B6B), Color(0xFFB57BFF), Color(0xFF4FC3F7))
+                    ),
+                    fontSize = 38.sp,
+                    fontFamily = family ?: FontFamily.Serif,
+                    fontStyle = if (family == null) FontStyle.Italic else FontStyle.Normal
                 ),
-                fontSize = 58.sp,
-                fontFamily = family ?: FontFamily.Serif,
-                fontStyle = if (family == null) FontStyle.Italic else FontStyle.Normal
-            ),
-            modifier = Modifier.drawWithContent {
-                clipRect(right = size.width * reveal.value) { this@drawWithContent.drawContent() }
-            }
-        )
+                modifier = Modifier.drawWithContent {
+                    clipRect(right = size.width * reveal.value) { this@drawWithContent.drawContent() }
+                }
+            )
+        }
     }
 }

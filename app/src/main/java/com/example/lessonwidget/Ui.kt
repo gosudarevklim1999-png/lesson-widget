@@ -62,6 +62,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -158,7 +160,7 @@ val LocalGlass = compositionLocalOf { GlassStyle(true, 0.28f, Color(0xFFBFD7EA),
 val LocalSnowCaps = compositionLocalOf { true }
 
 /** Блик сверху и светлая кромка — как у стеклянной плашки. Цвета берутся из tint. */
-private fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
+internal fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
     val light = lerp(tint, Color.White, 0.5f)
     return this
         .drawBehind {
@@ -358,7 +360,7 @@ private fun makeFlakeSprite(): ImageBitmap {
 }
 
 @Composable
-fun SnowOverlay() {
+fun SnowOverlay(modifier: Modifier = Modifier) {
     val sprite = remember { makeFlakeSprite() }
     val t by rememberInfiniteTransition(label = "snow").animateFloat(
         initialValue = 0f,
@@ -366,7 +368,7 @@ fun SnowOverlay() {
         animationSpec = infiniteRepeatable(tween(durationMillis = 24000, easing = LinearEasing)),
         label = "t"
     )
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         for (f in FLAKES) {
@@ -431,6 +433,10 @@ fun AppRoot() {
     val bottom by animateColorAsState(target.second, tween(700), label = "bgBottom")
     val glassStyle = GlassStyle(liquid, glassUi, lerp(bottom, Color.White, 0.5f), lerp(top, bottom, 0.5f))
     val dens = LocalDensity.current
+    // за стеклом приветствия приложение размыто; когда приветствие уходит, оно плавно проясняется
+    var blurOn by remember { mutableStateOf(showGreeting) }
+    val blurR by animateDpAsState(if (blurOn) 22.dp else 0.dp, tween(700), label = "blur")
+    val blurMod = if (blurR > 0.dp) Modifier.blur(blurR) else Modifier
 
     CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * appText)) {
         LessonTheme(accentColor) {
@@ -439,14 +445,18 @@ fun AppRoot() {
                     Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(top, bottom)))
                 ) {
-                    if (snow) SnowOverlay()
+                    if (snow) SnowOverlay(blurMod)
                     if (snow && drifts) {
-                        SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp))
+                        SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(blurMod))
                     }
                     if (showGreeting) {
-                        GreetingOverlay(top, bottom, Modifier.zIndex(10f)) { showGreeting = false }
+                        GreetingOverlay(top, bottom, Modifier.zIndex(10f), onFade = { blurOn = false }) {
+                            showGreeting = false
+                            blurOn = false
+                        }
                     }
                     Scaffold(
+                        modifier = blurMod,
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
                         bottomBar = {
