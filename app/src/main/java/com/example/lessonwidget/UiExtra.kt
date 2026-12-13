@@ -68,6 +68,8 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     var version by remember { mutableIntStateOf(0) }
     var weight by remember { mutableIntStateOf(1) }
     var strict by remember { mutableStateOf(store.gradeStrict) }
+    var attendanceVersion by remember { mutableIntStateOf(0) }
+    var attendanceDate by remember { mutableStateOf(java.time.LocalDate.now()) }
     val all = remember(version) { store.grades() }
     val sel = selected?.takeIf { it in subjects } ?: subjects.firstOrNull()
     val list: List<Grade> = (if (sel != null) all[sel] else null) ?: emptyList()
@@ -170,6 +172,104 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
                             fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
                     }
                     Switch(checked = strict, onCheckedChange = { strict = it; store.gradeStrict = it })
+                }
+            }
+
+
+            // ── Посещаемость ──
+            val attendance = remember(attendanceVersion) {
+                store.attendanceRecords()
+            }
+            val dayLessons = lessons
+                .filter { it.day == attendanceDate.dayOfWeek.value }
+                .sortedBy { it.startMin }
+            val dateKey = attendanceDate.toString()
+            val dayRecords = attendance.filter { it.date == dateKey }
+            val markedCount = attendance.size
+            val presentCount = attendance.count { it.present }
+            val percent = if (markedCount > 0) presentCount * 100 / markedCount else 0
+
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Посещаемость", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { attendanceDate = attendanceDate.minusDays(1) }) {
+                            Text("←")
+                        }
+                        Text(
+                            "%02d.%02d.%04d".format(
+                                attendanceDate.dayOfMonth,
+                                attendanceDate.monthValue,
+                                attendanceDate.year
+                            ),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        TextButton(onClick = { attendanceDate = attendanceDate.plusDays(1) }) {
+                            Text("→")
+                        }
+                    }
+
+                    if (dayLessons.isEmpty()) {
+                        Text("На этот день уроков в расписании нет.")
+                    } else {
+                        dayLessons.forEach { lesson ->
+                            val record = dayRecords.firstOrNull {
+                                it.lessonId == lesson.id
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    "${lesson.subject} · ${fmt(lesson.startMin)}",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            store.setAttendance(dateKey, lesson, true)
+                                            attendanceVersion++
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(if (record?.present == true) "✓ Был" else "Был")
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            store.setAttendance(dateKey, lesson, false)
+                                            attendanceVersion++
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(if (record?.present == false) "✓ Пропуск" else "Пропуск")
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            store.setAttendance(dateKey, lesson, null)
+                                            attendanceVersion++
+                                        },
+                                        enabled = record != null
+                                    ) {
+                                        Text("Сброс")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        "Всего отмечено: $markedCount · Был: $presentCount · Пропусков: ${markedCount - presentCount}"
+                    )
+                    Text(
+                        "Посещаемость: ${if (markedCount > 0) "$percent%" else "пока нет данных"}",
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
 
