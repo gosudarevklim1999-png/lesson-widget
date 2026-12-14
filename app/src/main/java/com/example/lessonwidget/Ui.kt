@@ -976,9 +976,10 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 2.0 — открытый проект. Исходный код лежит на GitHub.",
+            Text("Lesson Widget 2.1 — открытый проект. Исходный код лежит на GitHub.",
                 color = Color.White.copy(alpha = 0.7f))
         }
+        DevModeEntry()
         Spacer(Modifier.height(80.dp))
     }
 

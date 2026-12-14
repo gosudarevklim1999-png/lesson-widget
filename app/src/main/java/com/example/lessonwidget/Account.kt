@@ -54,7 +54,9 @@ class Account(
     val cls: String,
     val salt: String,
     val hash: String,
-    val prefsName: String
+    val prefsName: String,
+    val created: Long = 0L,
+    val lastLogin: Long = 0L
 ) {
     val fullName: String get() = "$name $surname"
 }
@@ -73,7 +75,8 @@ class AccountStore(private val context: Context) {
                 val o = arr.getJSONObject(i)
                 Account(
                     o.getString("id"), o.getString("name"), o.getString("surname"), o.getString("cls"),
-                    o.getString("salt"), o.getString("hash"), o.getString("prefs")
+                    o.getString("salt"), o.getString("hash"), o.getString("prefs"),
+                    o.optLong("created", 0L), o.optLong("last", 0L)
                 )
             }
         } catch (e: Exception) {
@@ -87,6 +90,7 @@ class AccountStore(private val context: Context) {
             arr.put(
                 JSONObject().put("id", it.id).put("name", it.name).put("surname", it.surname)
                     .put("cls", it.cls).put("salt", it.salt).put("hash", it.hash).put("prefs", it.prefsName)
+                    .put("created", it.created).put("last", it.lastLogin)
             )
         }
         prefs.edit().putString("list", arr.toString()).apply()
@@ -104,6 +108,11 @@ class AccountStore(private val context: Context) {
             .putString("active_prefs", a.prefsName)
             .putString("active_class", a.cls)
             .apply()
+        val now = System.currentTimeMillis()
+        save(list().map {
+            if (it.id == a.id) Account(it.id, it.name, it.surname, it.cls, it.salt, it.hash, it.prefsName, it.created, now)
+            else it
+        })
     }
 
     fun find(name: String, surname: String, cls: String): Account? {
@@ -135,7 +144,8 @@ class AccountStore(private val context: Context) {
         val acc = Account(
             id, name.trim(), surname.trim(), c,
             Base64.encodeToString(salt, Base64.NO_WRAP), hash(pin, salt),
-            if (adopt) LEGACY_PREFS else LEGACY_PREFS + "_" + id
+            if (adopt) LEGACY_PREFS else LEGACY_PREFS + "_" + id,
+            System.currentTimeMillis()
         )
         save(all + acc)
         return acc
@@ -168,7 +178,8 @@ class AccountStore(private val context: Context) {
         val salt = newSalt()
         val updated = Account(
             a.id, a.name, a.surname, a.cls,
-            Base64.encodeToString(salt, Base64.NO_WRAP), hash(newPin, salt), a.prefsName
+            Base64.encodeToString(salt, Base64.NO_WRAP), hash(newPin, salt), a.prefsName,
+            a.created, a.lastLogin
         )
         save(list().map { if (it.id == a.id) updated else it })
         return r

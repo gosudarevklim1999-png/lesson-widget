@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -64,7 +65,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import java.text.SimpleDateFormat
 import java.time.LocalDateTime
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 private fun fives(n: Int): String = when {
@@ -77,13 +82,62 @@ private fun fives(n: Int): String = when {
 // ───────────────────────── Калькулятор оценок ─────────────────────────
 
 @Composable
+private fun GradesInbox(listening: Boolean, log: List<GradeLogEntry>, onOpenSettings: () -> Unit) {
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Оценки из «Моей школы»", fontWeight = FontWeight.SemiBold)
+            if (listening) {
+                Text("Чтение уведомлений включено ✓", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
+                if (log.isEmpty()) {
+                    Text("Новых оценок пока нет. Они появятся здесь сами, когда придёт «Новая оценка».",
+                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                }
+            } else {
+                Text(
+                    "Включи доступ к уведомлениям, и новые оценки будут появляться здесь сами вместе с предметом. " +
+                        "Приложение разбирает только уведомления «Новая оценка», остальные сразу игнорирует.",
+                    fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f)
+                )
+                Button(onClick = onOpenSettings) { Text("Включить чтение уведомлений") }
+                Text(
+                    "Если на Android 13 и новее переключатель недоступен: Настройки → Приложения → Lesson Widget → " +
+                        "⋮ → «Разрешить ограниченные настройки», потом включи доступ снова.",
+                    fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
+                )
+            }
+            log.take(5).forEach {
+                val t = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(it.time))
+                Text("${it.value} · ${it.subject} · $t", fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
 fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
-    val subjects = remember(lessons) { lessons.map { it.subject }.distinct() }
+    val ctx = LocalContext.current
     var selected by remember { mutableStateOf<String?>(null) }
     var version by remember { mutableIntStateOf(0) }
     var weight by remember { mutableIntStateOf(1) }
     var strict by remember { mutableStateOf(store.gradeStrict) }
     val all = remember(version) { store.grades() }
+    val subjects = remember(lessons, all) { (lessons.map { it.subject } + all.keys).distinct() }
+    val log = remember(version) { store.gradeLog() }
+    var listening by remember { mutableStateOf(false) }
+
+    // следим за доступом к уведомлениям и за новыми оценками, пока экран открыт
+    LaunchedEffect(Unit) {
+        var last = store.gradeLogCount()
+        while (true) {
+            listening = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+            val now = store.gradeLogCount()
+            if (now != last) {
+                last = now
+                version += 1
+            }
+            delay(1500)
+        }
+    }
     val sel = selected?.takeIf { it in subjects } ?: subjects.firstOrNull()
     val list: List<Grade> = (if (sel != null) all[sel] else null) ?: emptyList()
     val avg = GradeMath.avg(list)
@@ -93,6 +147,16 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Оценки", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+
+        GradesInbox(listening, log) {
+            try {
+                ctx.startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Не удалось открыть настройки", Toast.LENGTH_LONG).show()
+            }
+        }
 
         if (sel == null) {
             Text("Сначала добавь уроки на вкладке «Расписание».", color = Color.White.copy(alpha = 0.7f))

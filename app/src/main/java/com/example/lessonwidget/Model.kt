@@ -253,6 +253,52 @@ class ScheduleStore(context: Context) {
         saveGrades(m)
     }
 
+    // ── Оценки из уведомлений школьного приложения ──
+    fun gradeLog(): List<GradeLogEntry> {
+        val raw = prefs.getString("grade_log", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                GradeLogEntry(o.getString("s"), o.getString("r"), o.getInt("v"), o.getLong("t"))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Сколько оценок было принято из уведомлений за всё время (меняется при каждой новой). */
+    fun gradeLogCount(): Int = prefs.getInt("grade_log_count", 0)
+
+    /** Принимает оценку из уведомления. Возвращает предмет или null, если это уведомление уже учтено. */
+    fun importGrade(key: String, school: String, value: Int): String? {
+        val keys = try {
+            JSONArray(prefs.getString("grade_keys", "[]"))
+        } catch (e: Exception) {
+            JSONArray()
+        }
+        for (i in 0 until keys.length()) if (keys.getString(i) == key) return null
+
+        val subject = SubjectMatch.resolve(school, loadLessons().map { it.subject }.distinct())
+        addGrade(subject, value, 1)
+
+        val log = JSONArray()
+        log.put(JSONObject().put("s", school).put("r", subject).put("v", value).put("t", System.currentTimeMillis()))
+        val old = gradeLog()
+        old.take(29).forEach {
+            log.put(JSONObject().put("s", it.school).put("r", it.subject).put("v", it.value).put("t", it.time))
+        }
+        val newKeys = JSONArray()
+        newKeys.put(key)
+        for (i in 0 until minOf(keys.length(), 199)) newKeys.put(keys.getString(i))
+        prefs.edit()
+            .putString("grade_log", log.toString())
+            .putString("grade_keys", newKeys.toString())
+            .putInt("grade_log_count", gradeLogCount() + 1)
+            .apply()
+        return subject
+    }
+
     // ── Смайлики предметов ──
     fun subjectEmojis(): Map<String, String> {
         val raw = prefs.getString("subject_emojis", null) ?: return emptyMap()
@@ -693,3 +739,5 @@ object ScheduleText {
         return sb.toString().trim()
     }
 }
+
+class GradeLogEntry(val school: String, val subject: String, val value: Int, val time: Long)
