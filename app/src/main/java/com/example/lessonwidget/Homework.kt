@@ -40,7 +40,7 @@ data class HomeworkTask(
 
 class HomeworkStore(context: Context) {
     private val prefs = context.getSharedPreferences(
-        "lesson_widget", Context.MODE_PRIVATE
+        AccountManager.activePrefs(context), Context.MODE_PRIVATE
     )
 
     fun load(): List<HomeworkTask> {

@@ -395,7 +395,7 @@ fun SnowOverlay(modifier: Modifier = Modifier) {
 // ───────────────────────── Корень ─────────────────────────
 
 @Composable
-fun AppRoot() {
+fun AppRoot(onLogout: () -> Unit = {}) {
     val ctx = LocalContext.current
     val store = remember { ScheduleStore(ctx) }
     var lessons by remember { mutableStateOf(store.loadLessons()) }
@@ -512,6 +512,7 @@ fun AppRoot() {
                                     }
                                     else -> SettingsScreen(
                                         store = store,
+                                        onLogout = onLogout,
                                         accent = accent,
                                         bg = bg,
                                         onBg = { bg = it; store.bgTheme = it },
@@ -845,6 +846,7 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
 @Composable
 fun SettingsScreen(
     store: ScheduleStore,
+    onLogout: () -> Unit,
     accent: Int,
     bg: Int,
     onBg: (Int) -> Unit,
@@ -892,6 +894,8 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Настройки", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+
+        CabinetCard(onLogout)
 
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -972,7 +976,7 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 1.9 — открытый проект. Исходный код лежит на GitHub.",
+            Text("Lesson Widget 2.0 — открытый проект. Исходный код лежит на GitHub.",
                 color = Color.White.copy(alpha = 0.7f))
         }
         Spacer(Modifier.height(80.dp))

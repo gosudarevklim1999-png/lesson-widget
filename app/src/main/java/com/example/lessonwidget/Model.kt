@@ -36,14 +36,18 @@ fun lessonTime(l: Lesson): String =
 
 /** Хранилище: расписание и настройки в SharedPreferences. */
 class ScheduleStore(context: Context) {
-    private val prefs = context.getSharedPreferences("lesson_widget", Context.MODE_PRIVATE)
+    private val prefsName = AccountManager.activePrefs(context)
+    private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     private val appContext = context.applicationContext
 
     init {
         val v = prefs.getInt("seed_v", if (prefs.getBoolean("seeded", false)) 1 else 0)
         if (v == 0) {
             // первый запуск: готовое расписание 6М
-            if (loadLessons().isEmpty()) saveLessons(DefaultSchedule.lessons())
+            if (loadLessons().isEmpty()) {
+                val seed = ClassSchedules.forClass(AccountManager.activeClass(appContext))
+                if (seed != null) saveLessons(seed)
+            }
         } else if (v == 1) {
             // версия 1.2: в среду добавлен 7-й урок
             val list = loadLessons()
@@ -277,7 +281,7 @@ class ScheduleStore(context: Context) {
     }
 
     // ── Своё фото на фон виджета ──
-    fun photoFile(): File = File(appContext.filesDir, "widget_bg.jpg")
+    fun photoFile(): File = File(appContext.filesDir, AccountManager.photoName(prefsName))
 
     fun hasPhoto(): Boolean = photoFile().exists()
 
