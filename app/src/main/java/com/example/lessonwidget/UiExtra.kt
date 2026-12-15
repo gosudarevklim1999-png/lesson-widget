@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -79,17 +81,35 @@ private fun fives(n: Int): String = when {
     else -> "пятёрок"
 }
 
-// ───────────────────────── Калькулятор оценок ─────────────────────────
+// ───────────────────────── Оценки ─────────────────────────
+
+private fun isToday(t: Long): Boolean {
+    val f = SimpleDateFormat("yyyyMMdd", Locale.US)
+    return f.format(Date(t)) == f.format(Date())
+}
+
+private fun gradeText(g: Grade): String = if (g.weight > 1) "${g.value}×${g.weight}" else "${g.value}"
 
 @Composable
-private fun GradesInbox(listening: Boolean, log: List<GradeLogEntry>, onOpenSettings: () -> Unit) {
+private fun GradeChip(g: Grade, onClick: (() -> Unit)? = null) {
+    Box(
+        Modifier.clip(RoundedCornerShape(10.dp))
+            .background(Color.White.copy(alpha = 0.16f))
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) { Text(gradeText(g), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+}
+
+/** Только сегодняшние оценки из уведомлений, чтобы не засорять экран. */
+@Composable
+private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSettings: () -> Unit) {
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Оценки из «Моей школы»", fontWeight = FontWeight.SemiBold)
+            Text("Сегодня из «Моей школы»", fontWeight = FontWeight.SemiBold)
             if (listening) {
                 Text("Чтение уведомлений включено ✓", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
-                if (log.isEmpty()) {
-                    Text("Новых оценок пока нет. Они появятся здесь сами, когда придёт «Новая оценка».",
+                if (today.isEmpty()) {
+                    Text("Новых оценок сегодня нет. Они появятся здесь сами, когда придёт «Новая оценка».",
                         fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
                 }
             } else {
@@ -105,8 +125,8 @@ private fun GradesInbox(listening: Boolean, log: List<GradeLogEntry>, onOpenSett
                     fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
                 )
             }
-            log.take(5).forEach {
-                val t = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(it.time))
+            today.forEach {
+                val t = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.time))
                 Text("${it.value} · ${it.subject} · $t", fontWeight = FontWeight.Medium)
             }
         }
@@ -116,14 +136,14 @@ private fun GradesInbox(listening: Boolean, log: List<GradeLogEntry>, onOpenSett
 @Composable
 fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     val ctx = LocalContext.current
-    var selected by remember { mutableStateOf<String?>(null) }
     var version by remember { mutableIntStateOf(0) }
-    var weight by remember { mutableIntStateOf(1) }
+    var open by remember { mutableStateOf<String?>(null) }
     var strict by remember { mutableStateOf(store.gradeStrict) }
     val all = remember(version) { store.grades() }
-    val subjects = remember(lessons, all) { (lessons.map { it.subject } + all.keys).distinct() }
     val log = remember(version) { store.gradeLog() }
     var listening by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = open != null) { open = null }
 
     // следим за доступом к уведомлениям и за новыми оценками, пока экран открыт
     LaunchedEffect(Unit) {
@@ -138,9 +158,24 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
             delay(1500)
         }
     }
-    val sel = selected?.takeIf { it in subjects } ?: subjects.firstOrNull()
-    val list: List<Grade> = (if (sel != null) all[sel] else null) ?: emptyList()
-    val avg = GradeMath.avg(list)
+
+    val order = remember(lessons) { lessons.map { it.subject }.distinct() }
+    val withGrades = all.filter { it.value.isNotEmpty() }.keys
+    val subjects = order.filter { it in withGrades } + withGrades.filter { it !in order }
+    val sel = open
+
+    if (sel != null) {
+        SubjectGrades(
+            store = store,
+            subject = sel,
+            list = all[sel] ?: emptyList(),
+            strict = strict,
+            onStrict = { strict = it; store.gradeStrict = it },
+            onChanged = { version += 1 },
+            onBack = { open = null }
+        )
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -148,7 +183,7 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     ) {
         Text("Оценки", fontSize = 26.sp, fontWeight = FontWeight.Bold)
 
-        GradesInbox(listening, log) {
+        GradesInbox(listening, log.filter { isToday(it.time) }) {
             try {
                 ctx.startActivity(
                     Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -158,107 +193,147 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
             }
         }
 
-        if (sel == null) {
-            Text("Сначала добавь уроки на вкладке «Расписание».", color = Color.White.copy(alpha = 0.7f))
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(subjects) { s ->
-                    FilterChip(selected = s == sel, onClick = { selected = s }, label = { Text(s) })
-                }
-            }
+        val avgs = subjects.mapNotNull { s -> all[s]?.let { GradeMath.avg(it) } }
+        if (avgs.isNotEmpty()) {
+            Text("Средний балл по предметам: ${GradeMath.text(avgs.average())}",
+                color = Color.White.copy(alpha = 0.85f))
+        }
 
-            GlassCard {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (avg == null) {
-                        Text("Оценок по предмету пока нет")
-                    } else {
-                        Text("Средний балл: ${GradeMath.text(avg)}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Четвертная: ${GradeMath.rounded(avg, strict)}",
-                            color = Color.White.copy(alpha = 0.8f))
-                    }
-                }
-            }
+        if (subjects.isEmpty()) {
+            Text(
+                "Оценок пока нет. Они появятся из уведомлений «Моей школы» или после импорта файла " +
+                    "(Настройки → Импорт).",
+                color = Color.White.copy(alpha = 0.7f)
+            )
+        }
 
-            GlassCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Добавить оценку", fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(1, 2, 3).forEach { w ->
-                            FilterChip(
-                                selected = weight == w,
-                                onClick = { weight = w },
-                                label = { Text(if (w == 1) "обычная" else "×$w") }
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(5, 4, 3, 2).forEach { v ->
-                            Button(
-                                onClick = { store.addGrade(sel, v, weight); version += 1 },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("$v", fontSize = 18.sp) }
-                        }
-                    }
-                    if (list.isNotEmpty()) {
-                        Text("Нажми на оценку, чтобы удалить", fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.7f))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(list.size) { i ->
-                                val g = list[i]
-                                FilterChip(
-                                    selected = false,
-                                    onClick = { store.removeGrade(sel, i); version += 1 },
-                                    label = { Text(if (g.weight > 1) "${g.value}×${g.weight}" else "${g.value}") }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            GlassCard {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Что нужно для оценки", fontWeight = FontWeight.SemiBold)
-                    val curGrade = avg?.let { GradeMath.rounded(it, strict) }
-                    listOf(5, 4).forEach { t ->
-                        if (curGrade != null && curGrade >= t) {
-                            Text("На $t: уже хватает ✓")
-                        } else {
-                            val n = GradeMath.need(list, t, strict)
-                            Text("На $t: нужно $n ${fives(n)}")
-                        }
-                    }
-                    Text("А если получу…", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(5, 4, 3, 2).forEach { v ->
-                            val na = GradeMath.avg(list + Grade(v, weight)) ?: v.toDouble()
-                            Text(
-                                "$v → ${GradeMath.text(na)} (${GradeMath.rounded(na, strict)})",
-                                Modifier.weight(1f), fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-            }
-
-            GlassCard {
+        subjects.forEach { s ->
+            val list = all[s] ?: emptyList()
+            val avg = GradeMath.avg(list)
+            GlassCard(Modifier.clickable { open = s }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Строгое округление", fontWeight = FontWeight.SemiBold)
-                        Text("Четвертная округляется вверх от 0,6, а не от 0,5. Проверь правило своей школы.",
-                            fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(store.emojiFor(s) + "  " + s, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(list.joinToString("  ") { gradeText(it) }, color = Color.White.copy(alpha = 0.8f))
                     }
-                    Switch(checked = strict, onCheckedChange = { strict = it; store.gradeStrict = it })
+                    if (avg != null) Text(GradeMath.text(avg), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
-            }
-
-            val avgs = all.mapNotNull { (_, l) -> GradeMath.avg(l) }
-            if (avgs.isNotEmpty()) {
-                Text("Средний балл по всем предметам: ${GradeMath.text(avgs.average())}",
-                    color = Color.White.copy(alpha = 0.8f))
             }
         }
         Spacer(Modifier.padding(bottom = 80.dp))
+    }
+}
+
+/** Страница предмета: оценки, средний балл и сколько нужно до следующей оценки. */
+@Composable
+private fun SubjectGrades(
+    store: ScheduleStore,
+    subject: String,
+    list: List<Grade>,
+    strict: Boolean,
+    onStrict: (Boolean) -> Unit,
+    onChanged: () -> Unit,
+    onBack: () -> Unit
+) {
+    var editing by remember { mutableStateOf<Int?>(null) }
+    val avg = GradeMath.avg(list)
+    val cur = avg?.let { GradeMath.rounded(it, strict) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        TextButton(onClick = onBack) { Text("← Все предметы") }
+        Text(store.emojiFor(subject) + "  " + subject, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (avg == null) {
+                    Text("Оценок по предмету пока нет")
+                } else {
+                    Text("Средний балл: ${GradeMath.text(avg)}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Вероятная оценка за триместр: $cur", color = Color.White.copy(alpha = 0.85f))
+                    Text("Правила округления в школе могут отличаться.", fontSize = 11.sp,
+                        color = Color.White.copy(alpha = 0.6f))
+                }
+            }
+        }
+
+        if (list.isNotEmpty()) {
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Оценки", fontWeight = FontWeight.SemiBold)
+                    list.withIndex().chunked(5).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (i, g) -> GradeChip(g) { editing = i } }
+                        }
+                    }
+                    Text("Нажми на оценку, чтобы изменить вес или удалить.", fontSize = 11.sp,
+                        color = Color.White.copy(alpha = 0.6f))
+                }
+            }
+        }
+
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Что нужно для оценки", fontWeight = FontWeight.SemiBold)
+                listOf(5, 4).forEach { t ->
+                    if (cur != null && cur >= t) {
+                        Text("На $t: уже хватает ✓")
+                    } else {
+                        val n = GradeMath.need(list, t, strict)
+                        Text("До $t: нужно $n ${fives(n)}")
+                    }
+                }
+            }
+        }
+
+        GlassCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Строгое округление", fontWeight = FontWeight.SemiBold)
+                    Text("Округлять вверх от 0,6, а не от 0,5. Проверь правило своей школы.",
+                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                }
+                Switch(checked = strict, onCheckedChange = onStrict)
+            }
+        }
+        Spacer(Modifier.padding(bottom = 80.dp))
+    }
+
+    val idx = editing
+    if (idx != null && idx in list.indices) {
+        val g = list[idx]
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text("Оценка ${g.value}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Вес оценки (в уведомлении он не указан, поэтому по умолчанию 1):", fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 2, 3).forEach { w ->
+                            FilterChip(
+                                selected = g.weight == w,
+                                onClick = {
+                                    store.setGradeWeight(subject, idx, w)
+                                    onChanged()
+                                    editing = null
+                                },
+                                label = { Text("×$w") }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.removeGrade(subject, idx)
+                    onChanged()
+                    editing = null
+                }) { Text("Удалить", color = Color(0xFFFF6B6B)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text("Закрыть") } }
+        )
     }
 }
 

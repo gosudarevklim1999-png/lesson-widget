@@ -299,6 +299,14 @@ class ScheduleStore(context: Context) {
         return subject
     }
 
+    fun setGradeWeight(subject: String, index: Int, weight: Int) {
+        val m = grades().toMutableMap()
+        val list = (m[subject] ?: return).toMutableList()
+        if (index in list.indices) list[index] = Grade(list[index].value, weight.coerceIn(1, 3))
+        m[subject] = list
+        saveGrades(m)
+    }
+
     // ── Смайлики предметов ──
     fun subjectEmojis(): Map<String, String> {
         val raw = prefs.getString("subject_emojis", null) ?: return emptyMap()
@@ -407,30 +415,54 @@ class ScheduleStore(context: Context) {
                 .put("id", it.id).put("day", it.day).put("subject", it.subject)
                 .put("start", fmt(it.startMin)).put("end", fmt(it.endMin)).put("room", it.room))
         }
+        val gradesObj = JSONObject()
+        grades().forEach { (k, list) ->
+            val a = JSONArray()
+            list.forEach { a.put(JSONArray().put(it.value).put(it.weight)) }
+            gradesObj.put(k, a)
+        }
         return JSONObject()
             .put("version", 2)
             .put("widgetColor", widgetColor)
             .put("glass", glass)
             .put("lessons", arr)
+            .put("grades", gradesObj)
             .toString(2)
     }
 
+    /** Принимает файл с расписанием и/или оценками. Любая из частей может отсутствовать. */
     fun importJson(text: String): Boolean = try {
         val o = JSONObject(text)
-        val arr = o.getJSONArray("lessons")
-        val list = (0 until arr.length()).mapNotNull { i ->
-            val j = arr.getJSONObject(i)
-            val st = parseTime(j.getString("start"))
-            val en = parseTime(j.getString("end"))
-            val d = j.getInt("day")
-            if (st == null || en == null || d !in 1..7 || en <= st) null
-            else Lesson(j.optLong("id", System.nanoTime() + i), d, j.getString("subject"),
-                st, en, j.optString("room", ""))
+        var any = false
+        if (o.has("lessons")) {
+            val arr = o.getJSONArray("lessons")
+            val list = (0 until arr.length()).mapNotNull { i ->
+                val j = arr.getJSONObject(i)
+                val st = parseTime(j.getString("start"))
+                val en = parseTime(j.getString("end"))
+                val d = j.getInt("day")
+                if (st == null || en == null || d !in 1..7 || en <= st) null
+                else Lesson(j.optLong("id", System.nanoTime() + i), d, j.getString("subject"),
+                    st, en, j.optString("room", ""))
+            }
+            saveLessons(list)
+            any = true
         }
-        saveLessons(list)
+        if (o.has("grades")) {
+            val g = o.getJSONObject("grades")
+            val imported = g.keys().asSequence().associateWith { k ->
+                val arr = g.getJSONArray(k)
+                (0 until arr.length()).map { i ->
+                    val p = arr.getJSONArray(i)
+                    Grade(p.getInt(0).coerceIn(2, 5), p.getInt(1).coerceIn(1, 3))
+                }
+            }
+            saveGrades(grades() + imported)
+            any = true
+        }
         if (o.has("widgetColor")) widgetColor = o.getInt("widgetColor")
         if (o.has("glass")) glass = o.getInt("glass")
-        true
+        any
     } catch (e: Exception) {
         false
     }
