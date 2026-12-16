@@ -137,13 +137,11 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
 fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
-    var open by remember { mutableStateOf<String?>(null) }
+    var open by remember { mutableStateOf<String?>(null) } // null = «Сегодня»
     var strict by remember { mutableStateOf(store.gradeStrict) }
     val all = remember(version) { store.grades() }
     val log = remember(version) { store.gradeLog() }
     var listening by remember { mutableStateOf(false) }
-
-    BackHandler(enabled = open != null) { open = null }
 
     // следим за доступом к уведомлениям и за новыми оценками, пока экран открыт
     LaunchedEffect(Unit) {
@@ -161,21 +159,8 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
 
     val order = remember(lessons) { lessons.map { it.subject }.distinct() }
     val withGrades = all.filter { it.value.isNotEmpty() }.keys
-    val subjects = order.filter { it in withGrades } + withGrades.filter { it !in order }
-    val sel = open
-
-    if (sel != null) {
-        SubjectGrades(
-            store = store,
-            subject = sel,
-            list = all[sel] ?: emptyList(),
-            strict = strict,
-            onStrict = { strict = it; store.gradeStrict = it },
-            onChanged = { version += 1 },
-            onBack = { open = null }
-        )
-        return
-    }
+    val subjects = order + withGrades.filter { it !in order }
+    val sel = open?.takeIf { it in subjects }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -183,42 +168,50 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     ) {
         Text("Оценки", fontSize = 26.sp, fontWeight = FontWeight.Bold)
 
-        GradesInbox(listening, log.filter { isToday(it.time) }) {
-            try {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // сверху уроки: нажми на урок, чтобы увидеть оценки по нему
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                FilterChip(selected = sel == null, onClick = { open = null }, label = { Text("Сегодня") })
+            }
+            items(subjects) { s ->
+                FilterChip(
+                    selected = s == sel,
+                    onClick = { open = s },
+                    label = { Text(store.emojiFor(s) + " " + s) }
                 )
-            } catch (e: Exception) {
-                Toast.makeText(ctx, "Не удалось открыть настройки", Toast.LENGTH_LONG).show()
             }
         }
 
-        val avgs = subjects.mapNotNull { s -> all[s]?.let { GradeMath.avg(it) } }
-        if (avgs.isNotEmpty()) {
-            Text("Средний балл по предметам: ${GradeMath.text(avgs.average())}",
-                color = Color.White.copy(alpha = 0.85f))
-        }
-
-        if (subjects.isEmpty()) {
-            Text(
-                "Оценок пока нет. Они появятся из уведомлений «Моей школы» или после импорта файла " +
-                    "(Настройки → Импорт).",
-                color = Color.White.copy(alpha = 0.7f)
-            )
-        }
-
-        subjects.forEach { s ->
-            val list = all[s] ?: emptyList()
-            val avg = GradeMath.avg(list)
-            GlassCard(Modifier.clickable { open = s }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(store.emojiFor(s) + "  " + s, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text(list.joinToString("  ") { gradeText(it) }, color = Color.White.copy(alpha = 0.8f))
-                    }
-                    if (avg != null) Text(GradeMath.text(avg), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (sel == null) {
+            GradesInbox(listening, log.filter { isToday(it.time) }) {
+                try {
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "Не удалось открыть настройки", Toast.LENGTH_LONG).show()
                 }
             }
+            val avgs = subjects.mapNotNull { s -> all[s]?.let { GradeMath.avg(it) } }
+            if (avgs.isNotEmpty()) {
+                Text("Средний балл по предметам: ${GradeMath.text(avgs.average())}",
+                    color = Color.White.copy(alpha = 0.85f))
+            } else {
+                Text(
+                    "Оценок пока нет. Они появятся из уведомлений «Моей школы» или после импорта файла " +
+                        "(Настройки → Импорт).",
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+            }
+        } else {
+            SubjectGrades(
+                store = store,
+                subject = sel,
+                list = all[sel] ?: emptyList(),
+                strict = strict,
+                onStrict = { strict = it; store.gradeStrict = it },
+                onChanged = { version += 1 }
+            )
         }
         Spacer(Modifier.padding(bottom = 80.dp))
     }
@@ -232,19 +225,17 @@ private fun SubjectGrades(
     list: List<Grade>,
     strict: Boolean,
     onStrict: (Boolean) -> Unit,
-    onChanged: () -> Unit,
-    onBack: () -> Unit
+    onChanged: () -> Unit
 ) {
     var editing by remember { mutableStateOf<Int?>(null) }
     val avg = GradeMath.avg(list)
     val cur = avg?.let { GradeMath.rounded(it, strict) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextButton(onClick = onBack) { Text("← Все предметы") }
-        Text(store.emojiFor(subject) + "  " + subject, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(store.emojiFor(subject) + "  " + subject, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -298,7 +289,6 @@ private fun SubjectGrades(
                 Switch(checked = strict, onCheckedChange = onStrict)
             }
         }
-        Spacer(Modifier.padding(bottom = 80.dp))
     }
 
     val idx = editing
