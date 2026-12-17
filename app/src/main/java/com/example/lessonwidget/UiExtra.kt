@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
@@ -138,6 +139,7 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<String?>(null) } // null = «Сегодня»
+    var showAch by remember { mutableStateOf(false) }
     var strict by remember { mutableStateOf(store.gradeStrict) }
     val all = remember(version) { store.grades() }
     val log = remember(version) { store.gradeLog() }
@@ -171,18 +173,31 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
         // сверху уроки: нажми на урок, чтобы увидеть оценки по нему
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                FilterChip(selected = sel == null, onClick = { open = null }, label = { Text("Сегодня") })
+                FilterChip(
+                    selected = !showAch && sel == null,
+                    onClick = { showAch = false; open = null },
+                    label = { Text("Сегодня") }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = showAch,
+                    onClick = { showAch = true },
+                    label = { Text("🏆 Достижения") }
+                )
             }
             items(subjects) { s ->
                 FilterChip(
-                    selected = s == sel,
-                    onClick = { open = s },
+                    selected = !showAch && s == sel,
+                    onClick = { showAch = false; open = s },
                     label = { Text(store.emojiFor(s) + " " + s) }
                 )
             }
         }
 
-        if (sel == null) {
+        if (showAch) {
+            AchievementsView(all)
+        } else if (sel == null) {
             GradesInbox(listening, log.filter { isToday(it.time) }) {
                 try {
                     ctx.startActivity(
@@ -214,6 +229,83 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
             )
         }
         Spacer(Modifier.padding(bottom = 80.dp))
+    }
+}
+
+private fun gradesWord(n: Int): String = when {
+    n % 100 in 11..14 -> "оценок"
+    n % 10 == 1 -> "оценка"
+    n % 10 in 2..4 -> "оценки"
+    else -> "оценок"
+}
+
+@Composable
+private fun BadgeCard(a: Achievement, modifier: Modifier) {
+    GlassCard(modifier) {
+        Column(Modifier.alpha(if (a.unlocked) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(a.emoji, fontSize = 28.sp)
+            Text(a.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(a.hint, fontSize = 11.sp, color = Color.White.copy(alpha = 0.75f))
+            Text(if (a.unlocked) "✓ получено" else a.progress, fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.85f))
+        }
+    }
+}
+
+/** Итоги недели, серии пятёрок и значки. */
+@Composable
+private fun AchievementsView(all: Map<String, List<Grade>>) {
+    val week = remember(all) { Achievements.week(all, System.currentTimeMillis()) }
+    val badges = remember(all) { Achievements.compute(all) }
+    val streaks = remember(all) {
+        all.filter { it.value.isNotEmpty() }.map { (s, l) -> Triple(s, Achievements.streaks(l).first, Achievements.streaks(l).second) }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Итоги недели", fontWeight = FontWeight.SemiBold)
+                if (week.count == 0) {
+                    Text("За последние 7 дней новых оценок из «Моей школы» ещё не было.",
+                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f))
+                } else {
+                    Text("${week.count} ${gradesWord(week.count)}", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    week.avg?.let { Text("Средний балл: ${GradeMath.text(it)}") }
+                    Text("Пятёрок: ${week.fives}")
+                    val bs = week.bestSubject
+                    val ba = week.bestAvg
+                    if (bs != null && ba != null) Text("Лучший предмет: $bs (${GradeMath.text(ba)})")
+                }
+                week.cleanDays?.let { Text("Дней без троек и двоек: $it") }
+                Text(
+                    "Учитываются оценки, которые пришли в приложение. У загруженных из файла даты нет.",
+                    fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
+                )
+            }
+        }
+
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Серии пятёрок", fontWeight = FontWeight.SemiBold)
+                val best = streaks.maxByOrNull { it.second }
+                val cur = streaks.maxByOrNull { it.third }
+                if (best == null || best.second == 0) {
+                    Text("Пока нет серий.", color = Color.White.copy(alpha = 0.75f))
+                } else {
+                    Text("Лучшая серия: ${best.second} подряд (${best.first})")
+                    if (cur != null && cur.third > 0) Text("Сейчас идёт: ${cur.third} подряд (${cur.first})")
+                }
+            }
+        }
+
+        val got = badges.count { it.unlocked }
+        Text("Значки: $got из ${badges.size}", fontWeight = FontWeight.SemiBold)
+        badges.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { BadgeCard(it, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 

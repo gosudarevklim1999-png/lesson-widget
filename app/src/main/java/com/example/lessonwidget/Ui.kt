@@ -2,6 +2,8 @@ package com.example.lessonwidget
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -976,8 +978,32 @@ fun SettingsScreen(
         }
 
         GlassCard {
-            Text("Lesson Widget 2.2 — открытый проект. Исходный код лежит на GitHub.",
-                color = Color.White.copy(alpha = 0.7f))
+            val version = remember {
+                try {
+                    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+                } catch (e: Exception) {
+                    "?"
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Lesson Widget $version", fontWeight = FontWeight.SemiBold)
+                Text("Новые версии выкладываются на странице релизов GitHub. Нажми, скачай файл и установи.",
+                    fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            ctx.startActivity(
+                                Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/gosudarevklim1999-png/lesson-widget/releases/latest"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (e: Exception) {
+                            Toast.makeText(ctx, "Не удалось открыть браузер", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Скачать новую версию") }
+            }
         }
         DevModeEntry()
         Spacer(Modifier.height(80.dp))

@@ -221,7 +221,7 @@ class ScheduleStore(context: Context) {
                 val arr = o.getJSONArray(k)
                 (0 until arr.length()).map { i ->
                     val p = arr.getJSONArray(i)
-                    Grade(p.getInt(0), p.getInt(1))
+                    Grade(p.getInt(0), p.getInt(1), if (p.length() > 2) p.optLong(2, 0L) else 0L)
                 }
             }
         } catch (e: Exception) {
@@ -233,15 +233,15 @@ class ScheduleStore(context: Context) {
         val o = JSONObject()
         m.forEach { (k, list) ->
             val arr = JSONArray()
-            list.forEach { arr.put(JSONArray().put(it.value).put(it.weight)) }
+            list.forEach { arr.put(JSONArray().put(it.value).put(it.weight).put(it.time)) }
             o.put(k, arr)
         }
         prefs.edit().putString("grades", o.toString()).apply()
     }
 
-    fun addGrade(subject: String, value: Int, weight: Int) {
+    fun addGrade(subject: String, value: Int, weight: Int, time: Long = 0L) {
         val m = grades().toMutableMap()
-        m[subject] = (m[subject] ?: emptyList()) + Grade(value, weight)
+        m[subject] = (m[subject] ?: emptyList()) + Grade(value, weight, time)
         saveGrades(m)
     }
 
@@ -280,7 +280,7 @@ class ScheduleStore(context: Context) {
         for (i in 0 until keys.length()) if (keys.getString(i) == key) return null
 
         val subject = SubjectMatch.resolve(school, loadLessons().map { it.subject }.distinct())
-        addGrade(subject, value, 1)
+        addGrade(subject, value, 1, System.currentTimeMillis())
 
         val log = JSONArray()
         log.put(JSONObject().put("s", school).put("r", subject).put("v", value).put("t", System.currentTimeMillis()))
@@ -302,7 +302,7 @@ class ScheduleStore(context: Context) {
     fun setGradeWeight(subject: String, index: Int, weight: Int) {
         val m = grades().toMutableMap()
         val list = (m[subject] ?: return).toMutableList()
-        if (index in list.indices) list[index] = Grade(list[index].value, weight.coerceIn(1, 3))
+        if (index in list.indices) list[index] = Grade(list[index].value, weight.coerceIn(1, 3), list[index].time)
         m[subject] = list
         saveGrades(m)
     }
@@ -418,7 +418,7 @@ class ScheduleStore(context: Context) {
         val gradesObj = JSONObject()
         grades().forEach { (k, list) ->
             val a = JSONArray()
-            list.forEach { a.put(JSONArray().put(it.value).put(it.weight)) }
+            list.forEach { a.put(JSONArray().put(it.value).put(it.weight).put(it.time)) }
             gradesObj.put(k, a)
         }
         return JSONObject()
@@ -454,7 +454,7 @@ class ScheduleStore(context: Context) {
                 val arr = g.getJSONArray(k)
                 (0 until arr.length()).map { i ->
                     val p = arr.getJSONArray(i)
-                    Grade(p.getInt(0).coerceIn(2, 5), p.getInt(1).coerceIn(1, 3))
+                    Grade(p.getInt(0).coerceIn(2, 5), p.getInt(1).coerceIn(1, 3), if (p.length() > 2) p.optLong(2, 0L) else 0L)
                 }
             }
             saveGrades(grades() + imported)
@@ -723,7 +723,7 @@ object Cards {
     }
 }
 
-class Grade(val value: Int, val weight: Int)
+class Grade(val value: Int, val weight: Int, val time: Long = 0L)
 
 object GradeMath {
     fun avg(list: List<Grade>): Double? {
@@ -773,3 +773,83 @@ object ScheduleText {
 }
 
 class GradeLogEntry(val school: String, val subject: String, val value: Int, val time: Long)
+
+class Achievement(
+    val emoji: String,
+    val title: String,
+    val hint: String,
+    val unlocked: Boolean,
+    val progress: String
+)
+
+class WeekSummary(
+    val count: Int,
+    val avg: Double?,
+    val fives: Int,
+    val bestSubject: String?,
+    val bestAvg: Double?,
+    val cleanDays: Int?
+)
+
+/** Значки и итоги недели считаются по оценкам. Дата есть только у оценок, пришедших из уведомлений. */
+object Achievements {
+    private const val DAY = 24L * 60 * 60 * 1000
+
+    /** (лучшая серия пятёрок подряд, текущая серия) по порядку оценок предмета. */
+    fun streaks(list: List<Grade>): Pair<Int, Int> {
+        var best = 0
+        var run = 0
+        for (g in list) {
+            if (g.value == 5) {
+                run += 1
+                if (run > best) best = run
+            } else {
+                run = 0
+            }
+        }
+        return best to run
+    }
+
+    fun week(all: Map<String, List<Grade>>, now: Long): WeekSummary {
+        val dated = all.flatMap { (s, l) -> l.filter { it.time > 0L }.map { s to it } }
+        val recent = dated.filter { now - it.second.time <= 7 * DAY }
+        val avg = if (recent.isEmpty()) null else GradeMath.avg(recent.map { it.second })
+        val bySubject = recent.groupBy({ it.first }, { it.second })
+            .mapNotNull { (s, l) -> GradeMath.avg(l)?.let { a -> s to a } }
+        val best = bySubject.maxByOrNull { it.second }
+        val clean = if (dated.isEmpty()) null else {
+            val lastLow = dated.filter { it.second.value <= 3 }.maxOfOrNull { it.second.time }
+            val from = lastLow ?: dated.minOf { it.second.time }
+            ((now - from) / DAY).toInt()
+        }
+        return WeekSummary(
+            recent.size, avg, recent.count { it.second.value == 5 }, best?.first, best?.second, clean
+        )
+    }
+
+    fun compute(all: Map<String, List<Grade>>): List<Achievement> {
+        val subjects = all.filter { it.value.isNotEmpty() }
+        val flat = subjects.values.flatten()
+        val fives = flat.count { it.value == 5 }
+        val bestStreak = subjects.values.maxOfOrNull { streaks(it).first } ?: 0
+        val perfect = subjects.filter { (_, l) -> l.size >= 3 && l.all { it.value == 5 } }.keys
+        val noLow = flat.size >= 5 && flat.all { it.value >= 4 }
+        val fixed = subjects.values.any { l ->
+            l.indices.any { i -> l[i].value <= 3 && l.drop(i + 1).any { it.value >= 4 } }
+        }
+        val avgs = subjects.values.mapNotNull { GradeMath.avg(it) }
+        val overall = if (avgs.isEmpty()) 0.0 else avgs.average()
+        return listOf(
+            Achievement("🌱", "Первая пятёрка", "Получи первую пятёрку", fives >= 1, "$fives из 1"),
+            Achievement("⭐", "10 пятёрок", "Набери десять пятёрок", fives >= 10, "${minOf(fives, 10)} из 10"),
+            Achievement("🌟", "25 пятёрок", "Набери двадцать пять пятёрок", fives >= 25, "${minOf(fives, 25)} из 25"),
+            Achievement("🔥", "Серия из 5", "5 пятёрок подряд по одному предмету", bestStreak >= 5, "${minOf(bestStreak, 5)} из 5"),
+            Achievement("🚀", "Серия из 10", "10 пятёрок подряд по одному предмету", bestStreak >= 10, "${minOf(bestStreak, 10)} из 10"),
+            Achievement("🏅", "Отличник предмета", "Средний 5,00 по предмету (от 3 оценок)", perfect.isNotEmpty(), "${perfect.size} предм."),
+            Achievement("🎖️", "Три отличных предмета", "Средний 5,00 сразу по трём предметам", perfect.size >= 3, "${minOf(perfect.size, 3)} из 3"),
+            Achievement("🛡️", "Без троек", "Нет оценок ниже 4 (минимум 5 оценок)", noLow, "${flat.count { it.value <= 3 }} ниже 4"),
+            Achievement("🔧", "Исправил оценку", "После тройки или двойки получил 4 или 5", fixed, "пока нет"),
+            Achievement("📈", "Средний выше 4,5", "Средний балл по предметам от 4,5", avgs.isNotEmpty() && overall >= 4.5, GradeMath.text(overall))
+        )
+    }
+}
