@@ -6,7 +6,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import java.io.File
+import java.text.SimpleDateFormat
 import java.time.LocalDateTime
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -305,6 +309,28 @@ class ScheduleStore(context: Context) {
         if (index in list.indices) list[index] = Grade(list[index].value, weight.coerceIn(1, 3), list[index].time)
         m[subject] = list
         saveGrades(m)
+    }
+
+    // ── Заходы в приложение (для опыта и значков) ──
+    fun visitDays(): Int = prefs.getInt("visit_days", 0)
+    fun visitBest(): Int = prefs.getInt("visit_best", 0)
+
+    /** Отмечает, что сегодня приложение открывали. Считает дни и серию заходов подряд. */
+    fun touchVisit() {
+        val f = SimpleDateFormat("yyyyMMdd", Locale.US)
+        val today = f.format(Date())
+        val last = prefs.getString("visit_last", null)
+        if (last == today) return
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+        val yesterday = f.format(cal.time)
+        val streak = if (last == yesterday) prefs.getInt("visit_streak", 0) + 1 else 1
+        prefs.edit()
+            .putString("visit_last", today)
+            .putInt("visit_streak", streak)
+            .putInt("visit_days", visitDays() + 1)
+            .putInt("visit_best", maxOf(visitBest(), streak))
+            .apply()
     }
 
     // ── Смайлики предметов ──
@@ -778,6 +804,7 @@ class Achievement(
     val emoji: String,
     val title: String,
     val hint: String,
+    val xp: Int,
     val unlocked: Boolean,
     val progress: String
 )
@@ -791,9 +818,17 @@ class WeekSummary(
     val cleanDays: Int?
 )
 
-/** Значки и итоги недели считаются по оценкам. Дата есть только у оценок, пришедших из уведомлений. */
+class Visits(val days: Int, val best: Int)
+
+class Level(val level: Int, val title: String, val into: Int, val need: Int, val total: Int)
+
+/** Значки, опыт и уровни. Оценки считаются по порядку, даты есть только у пришедших из уведомлений. */
 object Achievements {
     private const val DAY = 24L * 60 * 60 * 1000
+    private val TITLES = listOf(
+        "Новичок", "Ученик", "Знаток", "Умница", "Эрудит",
+        "Отличник", "Мастер", "Профессор", "Академик", "Легенда"
+    )
 
     /** (лучшая серия пятёрок подряд, текущая серия) по порядку оценок предмета. */
     fun streaks(list: List<Grade>): Pair<Int, Int> {
@@ -808,6 +843,32 @@ object Achievements {
             }
         }
         return best to run
+    }
+
+    private fun gradeXpOf(g: Grade): Int =
+        when (g.value) {
+            5 -> 10
+            4 -> 6
+            3 -> 2
+            else -> 0
+        } * g.weight
+
+    /** Опыт за оценки: пятёрка 10, четвёрка 6, тройка 2, умножается на вес. */
+    fun gradeXp(all: Map<String, List<Grade>>): Int = all.values.flatten().sumOf { gradeXpOf(it) }
+
+    /** Опыт за дни в приложении: 5 за каждый день, когда его открывали. */
+    fun visitXp(v: Visits): Int = v.days * 5
+
+    fun levelOf(xp: Int): Level {
+        var l = 1
+        var need = 50
+        var rest = xp
+        while (rest >= need) {
+            rest -= need
+            l += 1
+            need = 50 + (l - 1) * 25
+        }
+        return Level(l, TITLES[minOf(l, TITLES.size) - 1], rest, need, xp)
     }
 
     fun week(all: Map<String, List<Grade>>, now: Long): WeekSummary {
@@ -827,7 +888,7 @@ object Achievements {
         )
     }
 
-    fun compute(all: Map<String, List<Grade>>): List<Achievement> {
+    fun compute(all: Map<String, List<Grade>>, visits: Visits, now: Long): List<Achievement> {
         val subjects = all.filter { it.value.isNotEmpty() }
         val flat = subjects.values.flatten()
         val fives = flat.count { it.value == 5 }
@@ -839,17 +900,42 @@ object Achievements {
         }
         val avgs = subjects.values.mapNotNull { GradeMath.avg(it) }
         val overall = if (avgs.isEmpty()) 0.0 else avgs.average()
+        val bigFive = flat.count { it.value == 5 && it.weight >= 2 }
+        val maxInSubject = subjects.values.maxOfOrNull { it.size } ?: 0
+        val math = all["Математика"] ?: emptyList()
+        val rus = all["Русский язык"] ?: emptyList()
+        val pe = all["Физкультура"] ?: emptyList()
+        val mathAvg = GradeMath.avg(math)
+        val rusAvg = GradeMath.avg(rus)
+        val weekGrades = all.values.flatten().filter { it.time > 0L && now - it.time <= 7 * DAY }
+        val perfectWeek = weekGrades.size >= 3 && weekGrades.all { it.value >= 4 }
+
         return listOf(
-            Achievement("🌱", "Первая пятёрка", "Получи первую пятёрку", fives >= 1, "$fives из 1"),
-            Achievement("⭐", "10 пятёрок", "Набери десять пятёрок", fives >= 10, "${minOf(fives, 10)} из 10"),
-            Achievement("🌟", "25 пятёрок", "Набери двадцать пять пятёрок", fives >= 25, "${minOf(fives, 25)} из 25"),
-            Achievement("🔥", "Серия из 5", "5 пятёрок подряд по одному предмету", bestStreak >= 5, "${minOf(bestStreak, 5)} из 5"),
-            Achievement("🚀", "Серия из 10", "10 пятёрок подряд по одному предмету", bestStreak >= 10, "${minOf(bestStreak, 10)} из 10"),
-            Achievement("🏅", "Отличник предмета", "Средний 5,00 по предмету (от 3 оценок)", perfect.isNotEmpty(), "${perfect.size} предм."),
-            Achievement("🎖️", "Три отличных предмета", "Средний 5,00 сразу по трём предметам", perfect.size >= 3, "${minOf(perfect.size, 3)} из 3"),
-            Achievement("🛡️", "Без троек", "Нет оценок ниже 4 (минимум 5 оценок)", noLow, "${flat.count { it.value <= 3 }} ниже 4"),
-            Achievement("🔧", "Исправил оценку", "После тройки или двойки получил 4 или 5", fixed, "пока нет"),
-            Achievement("📈", "Средний выше 4,5", "Средний балл по предметам от 4,5", avgs.isNotEmpty() && overall >= 4.5, GradeMath.text(overall))
+            Achievement("🌱", "Первая пятёрка", "Получи первую пятёрку", 10, fives >= 1, "$fives из 1"),
+            Achievement("⭐", "10 пятёрок", "Набери десять пятёрок", 20, fives >= 10, "${minOf(fives, 10)} из 10"),
+            Achievement("🌟", "25 пятёрок", "Набери двадцать пять пятёрок", 40, fives >= 25, "${minOf(fives, 25)} из 25"),
+            Achievement("💫", "50 пятёрок", "Набери пятьдесят пятёрок", 80, fives >= 50, "${minOf(fives, 50)} из 50"),
+            Achievement("✨", "Серия из 3", "3 пятёрки подряд по одному предмету", 10, bestStreak >= 3, "${minOf(bestStreak, 3)} из 3"),
+            Achievement("🔥", "Серия из 5", "5 пятёрок подряд по одному предмету", 30, bestStreak >= 5, "${minOf(bestStreak, 5)} из 5"),
+            Achievement("🚀", "Серия из 10", "10 пятёрок подряд по одному предмету", 60, bestStreak >= 10, "${minOf(bestStreak, 10)} из 10"),
+            Achievement("🏅", "Отличник предмета", "Средний 5,00 по предмету (от 3 оценок)", 30, perfect.isNotEmpty(), "${perfect.size} предм."),
+            Achievement("🎖️", "Три отличных предмета", "Средний 5,00 сразу по трём предметам", 60, perfect.size >= 3, "${minOf(perfect.size, 3)} из 3"),
+            Achievement("🛡️", "Без троек", "Нет оценок ниже 4 (минимум 5 оценок)", 40, noLow, "${flat.count { it.value <= 3 }} ниже 4"),
+            Achievement("🔧", "Исправил оценку", "После тройки или двойки получил 4 или 5", 30, fixed, "пока нет"),
+            Achievement("📈", "Средний выше 4,5", "Средний балл по предметам от 4,5", 40, avgs.isNotEmpty() && overall >= 4.5, GradeMath.text(overall)),
+            Achievement("💎", "Средний выше 4,8", "Средний балл по предметам от 4,8", 80, avgs.isNotEmpty() && overall >= 4.8, GradeMath.text(overall)),
+            Achievement("✍️", "Пятёрка за важную работу", "Пятёрка с весом 2 или больше", 20, bigFive >= 1, "$bigFive"),
+            Achievement("🗂️", "Разносторонний", "Оценки по пяти предметам", 20, subjects.size >= 5, "${minOf(subjects.size, 5)} из 5"),
+            Achievement("🌈", "Все предметы", "Оценки по восьми предметам", 40, subjects.size >= 8, "${minOf(subjects.size, 8)} из 8"),
+            Achievement("📚", "Марафонец", "Десять оценок по одному предмету", 30, maxInSubject >= 10, "${minOf(maxInSubject, 10)} из 10"),
+            Achievement("🧮", "Математик", "Математика от 4,5 (минимум 5 оценок)", 30, math.size >= 5 && (mathAvg ?: 0.0) >= 4.5, mathAvg?.let { GradeMath.text(it) } ?: "нет оценок"),
+            Achievement("✏️", "Грамотей", "Русский язык от 4,5 (минимум 5 оценок)", 30, rus.size >= 5 && (rusAvg ?: 0.0) >= 4.5, rusAvg?.let { GradeMath.text(it) } ?: "нет оценок"),
+            Achievement("⚽", "Спортсмен", "Физкультура: все пятёрки (от 3 оценок)", 20, pe.size >= 3 && pe.all { it.value == 5 }, "${pe.size} оц."),
+            Achievement("🗓️", "Идеальная неделя", "За 7 дней три оценки и все не ниже 4", 50, perfectWeek, "${weekGrades.size} оц."),
+            Achievement("📆", "3 дня подряд", "Заходи в приложение три дня подряд", 10, visits.best >= 3, "${minOf(visits.best, 3)} из 3"),
+            Achievement("📅", "7 дней подряд", "Заходи в приложение неделю подряд", 30, visits.best >= 7, "${minOf(visits.best, 7)} из 7"),
+            Achievement("🏆", "30 дней подряд", "Заходи в приложение месяц подряд", 100, visits.best >= 30, "${minOf(visits.best, 30)} из 30"),
+            Achievement("🎒", "Постоянный", "30 дней в приложении всего", 50, visits.days >= 30, "${minOf(visits.days, 30)} из 30")
         )
     }
 }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -31,11 +33,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -196,7 +200,7 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
         }
 
         if (showAch) {
-            AchievementsView(all)
+            AchievementsView(all, Visits(store.visitDays(), store.visitBest()))
         } else if (sel == null) {
             GradesInbox(listening, log.filter { isToday(it.time) }) {
                 try {
@@ -246,22 +250,62 @@ private fun BadgeCard(a: Achievement, modifier: Modifier) {
             Text(a.emoji, fontSize = 28.sp)
             Text(a.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(a.hint, fontSize = 11.sp, color = Color.White.copy(alpha = 0.75f))
-            Text(if (a.unlocked) "✓ получено" else a.progress, fontSize = 11.sp,
-                color = Color.White.copy(alpha = 0.85f))
+            Text(
+                if (a.unlocked) "✓ получено · +${a.xp} XP" else "${a.progress} · +${a.xp} XP",
+                fontSize = 11.sp, color = Color.White.copy(alpha = 0.85f)
+            )
         }
     }
 }
 
-/** Итоги недели, серии пятёрок и значки. */
+/** Уровень и опыт, итоги недели, серии пятёрок и значки. */
 @Composable
-private fun AchievementsView(all: Map<String, List<Grade>>) {
-    val week = remember(all) { Achievements.week(all, System.currentTimeMillis()) }
-    val badges = remember(all) { Achievements.compute(all) }
+private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
+    val now = System.currentTimeMillis()
+    val week = remember(all) { Achievements.week(all, now) }
+    val badges = remember(all, visits) { Achievements.compute(all, visits, now) }
     val streaks = remember(all) {
-        all.filter { it.value.isNotEmpty() }.map { (s, l) -> Triple(s, Achievements.streaks(l).first, Achievements.streaks(l).second) }
+        all.filter { it.value.isNotEmpty() }.map { (s, l) ->
+            val st = Achievements.streaks(l)
+            Triple(s, st.first, st.second)
+        }
     }
+    val gradesXp = remember(all) { Achievements.gradeXp(all) }
+    val badgesXp = badges.filter { it.unlocked }.sumOf { it.xp }
+    val visitXp = Achievements.visitXp(visits)
+    val lv = Achievements.levelOf(gradesXp + badgesXp + visitXp)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("${lv.level}", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(lv.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Уровень ${lv.level} · ${lv.total} XP", color = Color.White.copy(alpha = 0.8f))
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { lv.into.toFloat() / lv.need },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                )
+                Text("До следующего уровня: ${lv.need - lv.into} XP", fontSize = 12.sp,
+                    color = Color.White.copy(alpha = 0.8f))
+                Text(
+                    "Оценки +$gradesXp · Значки +$badgesXp · Дни в приложении +$visitXp (заходов: ${visits.days}, " +
+                        "лучшая серия: ${visits.best})",
+                    fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
+                )
+            }
+        }
+
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Итоги недели", fontWeight = FontWeight.SemiBold)
@@ -300,7 +344,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>) {
 
         val got = badges.count { it.unlocked }
         Text("Значки: $got из ${badges.size}", fontWeight = FontWeight.SemiBold)
-        badges.chunked(2).forEach { row ->
+        (badges.filter { it.unlocked } + badges.filter { !it.unlocked }).chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { BadgeCard(it, Modifier.weight(1f)) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))

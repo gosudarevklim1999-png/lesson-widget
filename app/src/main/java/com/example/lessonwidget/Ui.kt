@@ -399,7 +399,7 @@ fun SnowOverlay(modifier: Modifier = Modifier) {
 @Composable
 fun AppRoot(onLogout: () -> Unit = {}) {
     val ctx = LocalContext.current
-    val store = remember { ScheduleStore(ctx) }
+    val store = remember { ScheduleStore(ctx).also { it.touchVisit() } }
     var lessons by remember { mutableStateOf(store.loadLessons()) }
     var tab by remember { mutableIntStateOf(MainActivity.openTab.also { MainActivity.openTab = 0 }) }
     var bg by remember { mutableIntStateOf(store.bgTheme.coerceIn(0, BG_THEMES.lastIndex)) }
