@@ -462,7 +462,9 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
                         bottomBar = {
-                            NavigationBar(
+                            if (liquid) {
+                                LiquidNavBar(tabs, tab, glassStyle) { i -> tab = i; showHelper = false }
+                            } else NavigationBar(
                                 modifier = Modifier.glass(
                                     RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), glassStyle
                                 ),
@@ -959,7 +961,7 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Жидкое стекло", fontWeight = FontWeight.SemiBold)
-                        Text("Выключено — обычный плотный фон. Стекло подстраивается под цвет фона",
+                        Text("Выключено — обычный плотный фон и обычная нижняя панель. Стекло подстраивается под цвет фона, вкладки становятся плавающей стеклянной панелью",
                             fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
                     }
                     Switch(checked = liquid, onCheckedChange = onLiquid)
