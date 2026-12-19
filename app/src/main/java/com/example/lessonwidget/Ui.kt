@@ -564,21 +564,41 @@ fun ScheduleScreen(
     var showAdd by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
+        // Компактная шапка: заголовок и помощник в одной тонкой строке
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Моё расписание", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            Text("Моё расписание", fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f))
-            TextButton(onClick = onHelper) { Text("💬 Помощник") }
+            TextButton(
+                onClick = onHelper,
+                modifier = Modifier.height(36.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            ) { Text("💬 Помощник", fontSize = 14.sp) }
         }
-        ScrollableTabRow(
-            selectedTabIndex = day - 1,
-            containerColor = Color.Transparent,
-            edgePadding = 8.dp
-        ) {
+        // Все семь дней сразу, без прокрутки, невысокие
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             DAYS.forEachIndexed { i, name ->
-                Tab(selected = day == i + 1, onClick = { day = i + 1 }, text = { Text(name) })
+                val selected = day == i + 1
+                val tint = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.75f)
+                Column(
+                    Modifier.weight(1f).height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { day = i + 1 },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        name, fontSize = 15.sp, color = tint,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
+                    Box(
+                        Modifier.padding(top = 2.dp).width(22.dp).height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (selected) tint else Color.Transparent)
+                    )
+                }
             }
         }
         AnimatedContent(
@@ -594,7 +614,7 @@ fun ScheduleScreen(
             val todays = lessons.filter { it.day == d }.sortedBy { it.startMin }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (todays.isEmpty()) {
