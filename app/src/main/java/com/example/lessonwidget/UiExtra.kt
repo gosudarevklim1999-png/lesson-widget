@@ -123,6 +123,13 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
                         "Приложение разбирает только уведомления «Новая оценка», остальные сразу игнорирует.",
                     fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f)
                 )
+                if (NotifWatch.granted(LocalContext.current)) {
+                    Text(
+                        "Доступ выдан, но система отключила службу. Выключи доступ и включи снова " +
+                            "или перезапусти телефон.",
+                        fontSize = 12.sp, color = Color(0xFFFFB74D)
+                    )
+                }
                 Button(onClick = onOpenSettings) { Text("Включить чтение уведомлений") }
                 Text(
                     "Если на Android 13 и новее переключатель недоступен: Настройки → Приложения → Lesson Widget → " +
@@ -153,7 +160,7 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     LaunchedEffect(Unit) {
         var last = store.gradeLogCount()
         while (true) {
-            listening = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+            listening = NotifWatch.granted(ctx) && NotifWatch.connected
             val now = store.gradeLogCount()
             if (now != last) {
                 last = now

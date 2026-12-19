@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AuthGate { logout -> AppRoot(onLogout = logout) }
             UpdateHost()
+            NotifAccessHost()
         }
     }
 
@@ -40,6 +41,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         QuietMode.resumeTick.value++
         QuietMode.refresh(this)
+        NotifWatch.resumeTick.intValue++
+        NotifWatch.ensure(this)
     }
 
     override fun onPause() {
