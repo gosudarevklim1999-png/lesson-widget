@@ -956,6 +956,8 @@ fun SettingsScreen(
             }
         }
 
+        GlassCard { QuietCard() }
+
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Расписание", fontWeight = FontWeight.SemiBold)

@@ -36,6 +36,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        QuietMode.resumeTick.value++
+        QuietMode.refresh(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Расписание могли изменить: пересчитываем границы уроков
+        QuietMode.refresh(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
