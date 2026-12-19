@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AuthGate { logout -> AppRoot(onLogout = logout) }
+            UpdateHost()
         }
     }
 
