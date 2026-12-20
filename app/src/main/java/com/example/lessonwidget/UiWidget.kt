@@ -1,8 +1,16 @@
 package com.example.lessonwidget
 
 import android.appwidget.AppWidgetManager
-import android.graphics.Bitmap
 import android.content.ComponentName
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,10 +24,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,12 +35,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,8 +110,48 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
     }
 }
 
+/** Вкладка «Виджет»: сверху выбор, для какого виджета меняем настройки. */
 @Composable
 fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
+    val ctx = LocalContext.current
+    val ids = remember {
+        AppWidgetManager.getInstance(ctx)
+            .getAppWidgetIds(ComponentName(ctx, LessonWidgetProvider::class.java)).sorted()
+    }
+    var scope by remember { mutableIntStateOf(0) }
+    var reset by remember { mutableIntStateOf(0) }
+    store.widgetScope = scope
+    DisposableEffect(Unit) { onDispose { store.widgetScope = 0 } }
+
+    Column(Modifier.fillMaxSize()) {
+        if (ids.size > 1) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(selected = scope == 0, onClick = { scope = 0 }, label = { Text("Все виджеты") })
+                ids.forEachIndexed { i, id ->
+                    FilterChip(selected = scope == id, onClick = { scope = id }, label = { Text("Виджет ${i + 1}") })
+                }
+                if (scope != 0) {
+                    TextButton(onClick = {
+                        store.clearWidgetOverrides(scope)
+                        reset += 1
+                        LessonWidgetProvider.refreshAll(ctx)
+                    }) { Text("Как у всех") }
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            key(scope, reset) { WidgetBody(store, lessons, accent) }
+        }
+    }
+}
+
+@Composable
+private fun WidgetBody(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
     val ctx = LocalContext.current
     var perSubject by remember { mutableStateOf(store.perSubject) }
     var colors by remember { mutableStateOf(store.subjectColors()) }
@@ -123,6 +167,7 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
     var showNext by remember { mutableStateOf(store.wShowNext) }
     var showEmoji by remember { mutableStateOf(store.wShowEmoji) }
     var showFlakes by remember { mutableStateOf(store.wShowFlakes) }
+    var showProgress by remember { mutableStateOf(store.wShowProgress) }
     var photoVersion by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
     val hasPhoto = remember(photoVersion) { store.hasPhoto() }
@@ -204,6 +249,17 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
                         }
                         Text(cc.time, color = tc, fontSize = (20 * textScale).sp,
                             fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (showProgress) {
+                            currentProgress(lessons, LocalDateTime.now())?.let { pr ->
+                                Box(
+                                    Modifier.padding(top = 3.dp).fillMaxWidth().height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(tc.copy(alpha = 0.25f))
+                                ) {
+                                    Box(Modifier.fillMaxWidth(pr).fillMaxHeight().background(lc))
+                                }
+                            }
+                        }
                         if (cc.pill.isNotEmpty()) {
                             Box(
                                 Modifier.padding(top = 4.dp)
@@ -385,6 +441,7 @@ fun WidgetScreen(store: ScheduleStore, lessons: List<Lesson>, accent: Int) {
                 SwitchRow("Сколько осталось", showCountdown) { showCountdown = it; store.wShowCountdown = it; refresh() }
                 SwitchRow("Смайлики", showEmoji) { showEmoji = it; store.wShowEmoji = it; refresh() }
                 SwitchRow("Снежинки", showFlakes) { showFlakes = it; store.wShowFlakes = it; refresh() }
+                SwitchRow("Полоска прогресса урока", showProgress) { showProgress = it; store.wShowProgress = it; refresh() }
             }
         }
 

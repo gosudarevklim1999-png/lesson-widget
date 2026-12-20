@@ -29,6 +29,13 @@ class LessonWidgetProvider : AppWidgetProvider() {
         render(context, manager, appWidgetId)
     }
 
+    /** Виджет убрали с рабочего стола: забываем его личные настройки. */
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        val store = ScheduleStore(context)
+        appWidgetIds.forEach { store.clearWidgetOverrides(it) }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
@@ -78,7 +85,9 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 st.next != null && st.nextDayOffset == 0 -> st.next.startMin
                 else -> null
             }
-            val delayMin = if (boundary != null) minOf(boundary - nowMin, 5).coerceAtLeast(1) else 60
+            // во время урока обновляемся чаще, чтобы двигалась полоска прогресса
+            val step = if (st.current != null) 2 else 5
+            val delayMin = if (boundary != null) minOf(boundary - nowMin, step).coerceAtLeast(1) else 60
             val triggerAt = System.currentTimeMillis() + delayMin * 60_000L - now.second * 1000L
             alarmManager(context).set(AlarmManager.RTC, triggerAt, refreshIntent(context))
         }
@@ -137,6 +146,18 @@ class LessonWidgetProvider : AppWidgetProvider() {
             text(R.id.tv_subject, c.subject, 14f * k, textColor)
             text(R.id.tv_sub, c.sub, 10f * k, dim)
             text(R.id.tv_time, c.time, 22f * k, textColor)
+
+            // полоска прогресса урока
+            val prog = if (store.wShowProgress && hDp >= 100) currentProgress(all, now) else null
+            if (prog != null) {
+                v.setImageViewBitmap(
+                    R.id.iv_progress,
+                    progressBitmap(prog, ColorUtils.setAlphaComponent(textColor, 70), labelColor)
+                )
+                v.setViewVisibility(R.id.iv_progress, View.VISIBLE)
+            } else {
+                v.setViewVisibility(R.id.iv_progress, View.GONE)
+            }
             v.setViewVisibility(R.id.pill, if (c.pill.isEmpty() || hDp < 100) View.GONE else View.VISIBLE)
             text(R.id.tv_pill, c.pill, 11f * k, labelColor)
 
@@ -176,7 +197,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int) {
-            val store = ScheduleStore(context)
+            val store = ScheduleStore(context).apply { widgetScope = id }
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
             val all = store.loadLessons()
@@ -263,6 +284,18 @@ class LessonWidgetProvider : AppWidgetProvider() {
             text(R.id.tv_subject, subject, (if (showRight) 20f else 24f) * k, textColor)
             text(R.id.tv_time, time, 15f * k, textColor)
             text(R.id.tv_left, left, 12f * k, textColor)
+
+            // полоска прогресса урока
+            val prog = if (store.wShowProgress && hDp >= 100) currentProgress(all, now) else null
+            if (prog != null) {
+                v.setImageViewBitmap(
+                    R.id.iv_progress,
+                    progressBitmap(prog, ColorUtils.setAlphaComponent(textColor, 70), labelColor)
+                )
+                v.setViewVisibility(R.id.iv_progress, View.VISIBLE)
+            } else {
+                v.setViewVisibility(R.id.iv_progress, View.GONE)
+            }
             text(R.id.tv_then, if (showThen) thenText else "", 12f * k, textColor)
 
             v.setViewVisibility(R.id.col_right, if (showRight) View.VISIBLE else View.GONE)

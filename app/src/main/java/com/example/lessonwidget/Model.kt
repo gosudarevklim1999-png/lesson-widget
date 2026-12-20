@@ -63,14 +63,28 @@ class ScheduleStore(context: Context) {
         ensureSubjectColors(loadLessons())
     }
 
+    /** 0 — общие настройки виджета; иначе номер виджета (appWidgetId) со своими настройками. */
+    var widgetScope: Int = 0
+
+    private fun wk(key: String) = if (widgetScope == 0) key else "${key}__$widgetScope"
+
+    fun hasWidgetOverrides(id: Int): Boolean = prefs.all.keys.any { it.endsWith("__$id") }
+
+    /** Убрать личные настройки виджета: он снова живёт по общим. */
+    fun clearWidgetOverrides(id: Int) {
+        val e = prefs.edit()
+        prefs.all.keys.filter { it.endsWith("__$id") }.forEach { e.remove(it) }
+        e.apply()
+    }
+
     var widgetColor: Int
         get() = prefs.getInt("color", 0xFFD49A35.toInt())
         set(v) = prefs.edit().putInt("color", v).apply()
 
     /** Непрозрачность фона виджета, 30..100 (%). */
     var glass: Int
-        get() = prefs.getInt("glass", 85)
-        set(v) = prefs.edit().putInt("glass", v.coerceIn(30, 100)).apply()
+        get() = prefs.getInt(wk("glass"), prefs.getInt("glass", 85))
+        set(v) = prefs.edit().putInt(wk("glass"), v.coerceIn(30, 100)).apply()
 
     /** Номер темы фона приложения. */
     var bgTheme: Int
@@ -153,48 +167,53 @@ class ScheduleStore(context: Context) {
     // ── Настройки виджета ──
     /** 0 Стекло, 1 Обычный, 2 Неон, 3 Чёрный, 4 Пастель, 5 Космос, 6 Фото */
     var wStyle: Int
-        get() = prefs.getInt("w_style", 0)
-        set(v) = prefs.edit().putInt("w_style", v).apply()
+        get() = prefs.getInt(wk("w_style"), prefs.getInt("w_style", 0))
+        set(v) = prefs.edit().putInt(wk("w_style"), v).apply()
 
     /** Вид виджета: 0 «Карточки» (как в школьном приложении), 1 «Классика». */
     var wLayout: Int
-        get() = prefs.getInt("w_layout", 0)
-        set(v) = prefs.edit().putInt("w_layout", v).apply()
+        get() = prefs.getInt(wk("w_layout"), prefs.getInt("w_layout", 0))
+        set(v) = prefs.edit().putInt(wk("w_layout"), v).apply()
 
     /** Закругление углов виджета, dp. */
     var wCorner: Int
-        get() = prefs.getInt("w_corner", 22)
-        set(v) = prefs.edit().putInt("w_corner", v.coerceIn(0, 40)).apply()
+        get() = prefs.getInt(wk("w_corner"), prefs.getInt("w_corner", 22))
+        set(v) = prefs.edit().putInt(wk("w_corner"), v.coerceIn(0, 40)).apply()
 
     /** Размер текста виджета, %. */
     var wTextScale: Int
-        get() = prefs.getInt("w_text", 100)
-        set(v) = prefs.edit().putInt("w_text", v.coerceIn(70, 150)).apply()
+        get() = prefs.getInt(wk("w_text"), prefs.getInt("w_text", 100))
+        set(v) = prefs.edit().putInt(wk("w_text"), v.coerceIn(70, 150)).apply()
 
     /** Где блок «Дальше»: 0 справа, 1 снизу, 2 скрыть. */
     var wNextPos: Int
-        get() = prefs.getInt("w_next_pos", 0)
-        set(v) = prefs.edit().putInt("w_next_pos", v).apply()
+        get() = prefs.getInt(wk("w_next_pos"), prefs.getInt("w_next_pos", 0))
+        set(v) = prefs.edit().putInt(wk("w_next_pos"), v).apply()
 
     var wShowRoom: Boolean
-        get() = prefs.getBoolean("w_room", true)
-        set(v) = prefs.edit().putBoolean("w_room", v).apply()
+        get() = prefs.getBoolean(wk("w_room"), prefs.getBoolean("w_room", true))
+        set(v) = prefs.edit().putBoolean(wk("w_room"), v).apply()
 
     var wShowCountdown: Boolean
-        get() = prefs.getBoolean("w_countdown", true)
-        set(v) = prefs.edit().putBoolean("w_countdown", v).apply()
+        get() = prefs.getBoolean(wk("w_countdown"), prefs.getBoolean("w_countdown", true))
+        set(v) = prefs.edit().putBoolean(wk("w_countdown"), v).apply()
 
     var wShowNext: Boolean
-        get() = prefs.getBoolean("w_next", true)
-        set(v) = prefs.edit().putBoolean("w_next", v).apply()
+        get() = prefs.getBoolean(wk("w_next"), prefs.getBoolean("w_next", true))
+        set(v) = prefs.edit().putBoolean(wk("w_next"), v).apply()
 
     var wShowEmoji: Boolean
-        get() = prefs.getBoolean("w_emoji", true)
-        set(v) = prefs.edit().putBoolean("w_emoji", v).apply()
+        get() = prefs.getBoolean(wk("w_emoji"), prefs.getBoolean("w_emoji", true))
+        set(v) = prefs.edit().putBoolean(wk("w_emoji"), v).apply()
 
     var wShowFlakes: Boolean
-        get() = prefs.getBoolean("w_flakes", true)
-        set(v) = prefs.edit().putBoolean("w_flakes", v).apply()
+        get() = prefs.getBoolean(wk("w_flakes"), prefs.getBoolean("w_flakes", true))
+        set(v) = prefs.edit().putBoolean(wk("w_flakes"), v).apply()
+
+    /** Полоска прогресса текущего урока. */
+    var wShowProgress: Boolean
+        get() = prefs.getBoolean(wk("w_progress"), prefs.getBoolean("w_progress", true))
+        set(v) = prefs.edit().putBoolean(wk("w_progress"), v).apply()
 
     /** Размер текста в приложении, %. */
     var appText: Int
