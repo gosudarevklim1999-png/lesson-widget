@@ -1,0 +1,414 @@
+package com.example.lessonwidget
+
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDateTime
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.delay
+
+/** Все герои. Чтобы добавить нового, дорисуй его в drawMascot и добавь сюда пару «код to имя». */
+val MASCOTS = listOf("snowman" to "Снеговик", "robot" to "Робот")
+
+/** Настройки аватара. Общие для устройства. */
+object MascotPrefs {
+    private const val FILE = "mascot_state"
+    private var loaded = false
+
+    var enabled by mutableStateOf(true)
+        private set
+    var id by mutableStateOf("snowman")
+        private set
+
+    fun load(ctx: Context) {
+        if (loaded) return
+        val p = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        enabled = p.getBoolean("enabled", true)
+        id = p.getString("id", "snowman")?.takeIf { code -> MASCOTS.any { it.first == code } } ?: "snowman"
+        loaded = true
+    }
+
+    fun setEnabled(ctx: Context, value: Boolean) {
+        enabled = value
+        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", value).apply()
+    }
+
+    fun setId(ctx: Context, value: String) {
+        id = value
+        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putString("id", value).apply()
+    }
+}
+
+private fun statusText(lessons: List<Lesson>): String {
+    if (lessons.isEmpty()) return "Расписание пока пустое. Добавь уроки на вкладке «Расписание»."
+    val now = LocalDateTime.now()
+    val nowMin = now.hour * 60 + now.minute
+    val st = ScheduleLogic.compute(lessons, now.dayOfWeek.value, nowMin)
+    val cur = st.current
+    val nxt = st.next
+    return when {
+        cur != null -> "Сейчас ${cur.subject}, до ${fmt(cur.endMin)}."
+        nxt != null && st.nextDayOffset == 0 -> "Дальше ${nxt.subject} в ${fmt(nxt.startMin)}."
+        nxt != null && st.nextDayOffset == 1 ->
+            "Уроки на сегодня закончились. Завтра ${nxt.subject} в ${fmt(nxt.startMin)}."
+        nxt != null -> "Ближайший урок: ${DAYS[nxt.day - 1]}, ${nxt.subject} в ${fmt(nxt.startMin)}."
+        else -> "Уроков больше нет."
+    }
+}
+
+/**
+ * Аватар-помощник гуляет вдоль нижней панели. Нажатие: он говорит, какой сейчас урок;
+ * второе нажатие открывает помощника.
+ */
+@Composable
+fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelper: () -> Unit) {
+    val density = LocalDensity.current
+    val id = MascotPrefs.id
+    var bubble by remember { mutableStateOf<String?>(null) }
+    var x by remember { mutableFloatStateOf(0f) }
+    var phase by remember { mutableFloatStateOf(0f) }
+    var tSec by remember { mutableFloatStateOf(0f) }
+    var jumpT by remember { mutableFloatStateOf(1f) }
+    var walking by remember { mutableStateOf(false) }
+    var facingRight by remember { mutableStateOf(true) }
+
+    val mw = 56.dp
+    val mh = 67.dp
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().padding(bottom = with(density) { barHeightPx.toDp() })
+    ) {
+        val widthPx = with(density) { maxWidth.toPx() }
+        val mwPx = with(density) { mw.toPx() }
+        val lim by rememberUpdatedState((widthPx - mwPx).coerceAtLeast(0f))
+        val bubbleOn by rememberUpdatedState(bubble != null)
+        val speed = with(density) { 40.dp.toPx() }
+        val sink = with(density) { (if (liquid) 6.dp else 3.dp).toPx() }
+        val lift = with(density) { 22.dp.toPx() }
+
+        // Движение: стоит, потом идёт в случайную сторону, у краёв разворачивается
+        LaunchedEffect(Unit) {
+            var last = 0L
+            var walkingNow = false
+            var timer = 1.0f
+            var target = 0f
+            var dir = 1f
+            x = lim * 0.3f
+            while (true) {
+                withFrameNanos { now ->
+                    val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                    last = now
+                    tSec += dt
+                    if (jumpT < 1f) jumpT = (jumpT + dt / 0.45f).coerceAtMost(1f)
+                    if (x > lim) x = lim
+                    if (bubbleOn) {
+                        walking = false
+                        walkingNow = false
+                        return@withFrameNanos
+                    }
+                    if (!walkingNow) {
+                        walking = false
+                        timer -= dt
+                        if (timer <= 0f) {
+                            dir = when {
+                                x < lim * 0.15f -> 1f
+                                x > lim * 0.85f -> -1f
+                                else -> if (Random.nextBoolean()) 1f else -1f
+                            }
+                            val dist = 120f + Random.nextFloat() * 300f
+                            target = (x + dir * dist).coerceIn(0f, lim)
+                            facingRight = dir > 0f
+                            walkingNow = true
+                            walking = true
+                        }
+                    } else {
+                        x += dir * speed * dt
+                        phase += dt * 9f
+                        if ((dir > 0f && x >= target) || (dir < 0f && x <= target)) {
+                            x = target
+                            walkingNow = false
+                            walking = false
+                            timer = 1.5f + Random.nextFloat() * 2.5f
+                        }
+                    }
+                }
+            }
+        }
+
+        // Пузырь прячется сам через несколько секунд
+        LaunchedEffect(bubble) {
+            if (bubble != null) {
+                delay(5000)
+                bubble = null
+            }
+        }
+
+        Box(
+            Modifier.align(Alignment.BottomStart)
+                .offset {
+                    val up = if (jumpT < 1f) sin(kotlin.math.PI.toFloat() * jumpT) * lift else 0f
+                    IntOffset(x.roundToInt(), (sink - up).roundToInt())
+                }
+                .size(mw, mh)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    if (bubble != null) {
+                        bubble = null
+                        onHelper()
+                    } else {
+                        jumpT = 0f
+                        bubble = statusText(lessons)
+                    }
+                }
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawMascot(id, phase, walking, tSec, facingRight)
+            }
+        }
+
+        val b = bubble
+        if (b != null) {
+            val bw = minOf(230.dp, maxWidth - 16.dp)
+            Box(
+                Modifier.align(Alignment.BottomStart)
+                    .offset {
+                        val bwPx = bw.roundToPx()
+                        val pad = 8.dp.roundToPx().toFloat()
+                        val cx = x + mwPx / 2f
+                        val bx = (cx - bwPx / 2f).coerceIn(pad, (widthPx - bwPx - pad).coerceAtLeast(pad))
+                        IntOffset(bx.roundToInt(), (sink - mh.toPx() - 6.dp.toPx()).roundToInt())
+                    }
+                    .width(bw)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.94f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Column {
+                    Text(b, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF12283D))
+                    Text(
+                        "Нажми на меня ещё раз — открою помощника",
+                        fontSize = 11.sp, color = Color(0xFF5A6B7B)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Карточка в настройках: включить аватара и выбрать героя. */
+@Composable
+fun MascotCard() {
+    val ctx = LocalContext.current
+    MascotPrefs.load(ctx)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Помощник-аватар", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Гуляет внизу экрана. Нажми на него: он скажет, какой сейчас урок, " +
+                        "а второе нажатие откроет помощника.",
+                    fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f)
+                )
+            }
+            Switch(
+                checked = MascotPrefs.enabled,
+                onCheckedChange = { MascotPrefs.setEnabled(ctx, it) }
+            )
+        }
+        if (MascotPrefs.enabled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MASCOTS.forEach { (code, name) ->
+                    FilterChip(
+                        selected = MascotPrefs.id == code,
+                        onClick = { MascotPrefs.setId(ctx, code) },
+                        label = { Text(name) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ───────────────────────── Рисование героев ─────────────────────────
+// Всё рисуется в условных координатах 100 × 120, дальше масштабируется под размер.
+
+private fun DrawScope.drawMascot(id: String, phase: Float, walking: Boolean, t: Float, facingRight: Boolean) {
+    val k = size.width / 100f
+    val blink = (t % 3.4f) < 0.13f
+    scale(k, k, pivot = Offset.Zero) {
+        scale(if (facingRight) 1f else -1f, 1f, pivot = Offset(50f, 0f)) {
+            when (id) {
+                "robot" -> drawRobot(phase, walking, t, blink)
+                else -> drawSnowman(phase, walking, t, blink)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawSnowman(phase: Float, walking: Boolean, t: Float, blink: Boolean) {
+    val hop = if (walking) abs(sin(phase)) * 4f else sin(t * 2f) * 0.8f
+    val sway = if (walking) sin(phase) * 4f else 0f
+    val arm = if (walking) sin(phase) * 7f else sin(t * 2.5f) * 1.5f
+    val snow = Color(0xFFF4FAFF)
+    val shade = Color(0xFFBFD7EA)
+    val dark = Color(0xFF2B3A4A)
+    val twig = Color(0xFF6B4A2B)
+    val red = Color(0xFFD9453B)
+
+    drawOval(Color.Black.copy(alpha = 0.18f), topLeft = Offset(22f, 112f), size = Size(56f, 8f))
+    translate(0f, -hop) {
+        rotate(sway, pivot = Offset(50f, 118f)) {
+            // руки-веточки
+            drawLine(twig, Offset(34f, 57f), Offset(16f, 47f + arm), strokeWidth = 3f, cap = StrokeCap.Round)
+            drawLine(twig, Offset(66f, 57f), Offset(84f, 47f - arm), strokeWidth = 3f, cap = StrokeCap.Round)
+            // шары
+            drawCircle(shade, 26f, Offset(50f, 92f))
+            drawCircle(snow, 24.5f, Offset(48.5f, 90.5f))
+            drawCircle(shade, 19f, Offset(50f, 58f))
+            drawCircle(snow, 17.5f, Offset(48.8f, 56.8f))
+            // пуговицы
+            drawCircle(dark, 2f, Offset(50f, 66f))
+            drawCircle(dark, 2f, Offset(50f, 74f))
+            drawCircle(dark, 2f, Offset(50f, 82f))
+            // шарф
+            drawRoundRect(red, Offset(35f, 42f), Size(30f, 7f), CornerRadius(3.5f))
+            rotate(if (walking) sin(phase * 2f) * 8f else 0f, pivot = Offset(59f, 47f)) {
+                drawRoundRect(red, Offset(55f, 46f), Size(7f, 16f), CornerRadius(3f))
+            }
+            // голова
+            drawCircle(shade, 15f, Offset(50f, 30f))
+            drawCircle(snow, 13.8f, Offset(49f, 29f))
+            // шляпа
+            drawRoundRect(dark, Offset(34f, 15f), Size(32f, 5f), CornerRadius(2.5f))
+            drawRoundRect(dark, Offset(40f, 2f), Size(20f, 14f), CornerRadius(2f))
+            drawRect(red, Offset(40f, 11f), Size(20f, 3f))
+            // глаза
+            if (blink) {
+                drawLine(dark, Offset(44f, 27f), Offset(48f, 27f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+                drawLine(dark, Offset(54f, 27f), Offset(58f, 27f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+            } else {
+                drawCircle(dark, 2.2f, Offset(46f, 27f))
+                drawCircle(dark, 2.2f, Offset(56f, 27f))
+            }
+            // нос-морковка
+            val nose = Path().apply {
+                moveTo(51f, 30f)
+                lineTo(66f, 33.5f)
+                lineTo(51f, 36f)
+                close()
+            }
+            drawPath(nose, Color(0xFFFF8A2B))
+            // улыбка
+            drawArc(
+                dark, 25f, 130f, false, Offset(44f, 34f), Size(14f, 8f),
+                style = Stroke(width = 1.6f, cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawRobot(phase: Float, walking: Boolean, t: Float, blink: Boolean) {
+    val bob = if (walking) abs(sin(phase)) * 3f else sin(t * 2f) * 0.8f
+    val swing = if (walking) sin(phase) * 8f else sin(t * 2f) * 1.5f
+    val lift1 = if (walking) max(0f, sin(phase)) * 6f else 0f
+    val lift2 = if (walking) max(0f, -sin(phase)) * 6f else 0f
+    val metal = Color(0xFF8FB3D1)
+    val dark = Color(0xFF3F5F7F)
+    val light = Color(0xFFC9DDED)
+    val screen = Color(0xFF13283C)
+    val cyan = Color(0xFF5CE1E6)
+    val red = Color(0xFFFF5A5F)
+
+    drawOval(Color.Black.copy(alpha = 0.18f), topLeft = Offset(22f, 112f), size = Size(56f, 8f))
+    // ноги
+    drawRoundRect(dark, Offset(37f, 94f), Size(9f, 20f - lift1), CornerRadius(3f))
+    drawRoundRect(dark, Offset(54f, 94f), Size(9f, 20f - lift2), CornerRadius(3f))
+    drawRoundRect(light, Offset(33f, 112f - lift1), Size(16f, 6f), CornerRadius(3f))
+    drawRoundRect(light, Offset(51f, 112f - lift2), Size(16f, 6f), CornerRadius(3f))
+
+    translate(0f, -bob) {
+        // руки
+        drawLine(dark, Offset(28f, 66f), Offset(17f, 86f + swing), strokeWidth = 6f, cap = StrokeCap.Round)
+        drawLine(dark, Offset(72f, 66f), Offset(83f, 86f - swing), strokeWidth = 6f, cap = StrokeCap.Round)
+        drawCircle(light, 4.5f, Offset(17f, 87f + swing))
+        drawCircle(light, 4.5f, Offset(83f, 87f - swing))
+        // тело
+        drawRoundRect(metal, Offset(28f, 56f), Size(44f, 42f), CornerRadius(10f))
+        drawRoundRect(dark, Offset(28f, 56f), Size(44f, 42f), CornerRadius(10f), style = Stroke(width = 2f))
+        drawRoundRect(light, Offset(36f, 66f), Size(28f, 20f), CornerRadius(5f))
+        drawCircle(Color(0xFF4CD964).copy(alpha = 0.55f + 0.45f * sin(t * 4f)), 3f, Offset(43f, 76f))
+        drawCircle(Color(0xFFFFC145).copy(alpha = 0.55f + 0.45f * sin(t * 4f + 2f)), 3f, Offset(50f, 76f))
+        drawCircle(Color(0xFF3DA9FC).copy(alpha = 0.55f + 0.45f * sin(t * 4f + 4f)), 3f, Offset(57f, 76f))
+        // шея
+        drawRect(dark, Offset(44f, 51f), Size(12f, 6f))
+        // уши и голова
+        drawRoundRect(dark, Offset(26f, 32f), Size(4f, 12f), CornerRadius(2f))
+        drawRoundRect(dark, Offset(70f, 32f), Size(4f, 12f), CornerRadius(2f))
+        drawRoundRect(metal, Offset(30f, 22f), Size(40f, 32f), CornerRadius(9f))
+        drawRoundRect(dark, Offset(30f, 22f), Size(40f, 32f), CornerRadius(9f), style = Stroke(width = 2f))
+        drawRoundRect(screen, Offset(35f, 28f), Size(30f, 20f), CornerRadius(6f))
+        // глаза
+        if (blink) {
+            drawLine(cyan, Offset(41f, 37f), Offset(49f, 37f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+            drawLine(cyan, Offset(55f, 37f), Offset(63f, 37f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+        } else {
+            drawCircle(cyan, 4f, Offset(45f, 37f))
+            drawCircle(cyan, 4f, Offset(59f, 37f))
+        }
+        drawLine(cyan, Offset(47f, 44f), Offset(57f, 44f), strokeWidth = 1.5f, cap = StrokeCap.Round)
+        // антенна
+        drawLine(dark, Offset(50f, 22f), Offset(50f, 11f), strokeWidth = 2f, cap = StrokeCap.Round)
+        drawCircle(red.copy(alpha = 0.25f), 6f + sin(t * 5f), Offset(50f, 9f))
+        drawCircle(red, 4f, Offset(50f, 9f))
+    }
+}

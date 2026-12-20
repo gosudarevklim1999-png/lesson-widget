@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -410,6 +411,8 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var glassUi by remember { mutableFloatStateOf(store.glassUi / 100f) }
     var appText by remember { mutableFloatStateOf(store.appText / 100f) }
     var showHelper by remember { mutableStateOf(false) }
+    var barH by remember { mutableIntStateOf(0) }
+    remember { MascotPrefs.load(ctx) }
     var greetingOn by remember { mutableStateOf(store.greeting) }
     var showGreeting by rememberSaveable { mutableStateOf(store.greeting && !MainActivity.skipGreeting) }
     BackHandler(enabled = showHelper) { showHelper = false }
@@ -463,9 +466,12 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                         contentColor = Color.White,
                         bottomBar = {
                             if (liquid) {
-                                LiquidNavBar(tabs, tab, glassStyle) { i -> tab = i; showHelper = false }
+                                LiquidNavBar(
+                                    tabs, tab, glassStyle,
+                                    modifier = Modifier.onSizeChanged { barH = it.height }
+                                ) { i -> tab = i; showHelper = false }
                             } else NavigationBar(
-                                modifier = Modifier.glass(
+                                modifier = Modifier.onSizeChanged { barH = it.height }.glass(
                                     RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), glassStyle
                                 ),
                                 containerColor = Color.Transparent
@@ -544,6 +550,9 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                                 }
                             }
                         }
+                    }
+                    if (!showHelper && !showGreeting && MascotPrefs.enabled) {
+                        MascotLayer(lessons, barH, liquid) { showHelper = true }
                     }
                 }
             }
@@ -977,6 +986,8 @@ fun SettingsScreen(
                 Slider(value = appText, onValueChange = onAppText, valueRange = 0.8f..1.3f)
             }
         }
+
+        GlassCard { MascotCard() }
 
         GlassCard { QuietCard() }
 

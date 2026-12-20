@@ -52,6 +52,7 @@ fun LiquidNavBar(
     tabs: List<Pair<String, ImageVector>>,
     selected: Int,
     glass: GlassStyle,
+    modifier: Modifier = Modifier,
     onSelect: (Int) -> Unit
 ) {
     val n = tabs.size
@@ -70,7 +71,7 @@ fun LiquidNavBar(
     val dropShape = RoundedCornerShape(26.dp)
 
     Box(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
