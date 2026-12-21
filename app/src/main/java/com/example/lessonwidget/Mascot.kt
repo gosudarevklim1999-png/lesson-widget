@@ -1,7 +1,17 @@
 package com.example.lessonwidget
 
 import android.content.Context
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -230,6 +240,56 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     var walking by remember { mutableStateOf(false) }
     var facingRight by remember { mutableStateOf(true) }
     var mood by remember { mutableStateOf("idle") }
+    var bubbleHint by remember { mutableStateOf(true) }
+    var thinking by remember { mutableStateOf(false) }
+    var listening by remember { mutableStateOf(false) }
+    var showInput by remember { mutableStateOf(false) }
+    val speaker = remember { Speaker(ctx) }
+    DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
+
+    // вопрос аватару: текст уходит в DeepSeek, ответ приходит в облачко
+    val askQuestion: (String) -> Unit = { q ->
+        thinking = true
+        bubbleHint = false
+        bubble = "Думаю…"
+        MascotAi.ask(ctx, q, lessonsNow, MASCOTS.firstOrNull { it.first == id }?.second ?: "Помощник") { result ->
+            thinking = false
+            jumpT = 0f
+            result.onSuccess { answer ->
+                bubble = answer
+                if (MascotAi.speakAnswers(ctx)) speaker.speak(answer)
+            }.onFailure { e ->
+                bubble = e.message ?: "Не получилось ответить."
+            }
+        }
+    }
+    val recognizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        listening = false
+        val said = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (res.resultCode == Activity.RESULT_OK && !said.isNullOrBlank()) askQuestion(said) else bubble = null
+    }
+    val startVoice: () -> Unit = {
+        speaker.stop()
+        jumpT = 0f
+        bubbleHint = false
+        if (!MascotAi.hasKey(ctx)) {
+            bubble = "Чтобы я отвечал на вопросы, добавь ключ DeepSeek в настройках аватара."
+        } else {
+            bubble = "Слушаю…"
+            listening = true
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Задай вопрос")
+            try {
+                recognizer.launch(intent)
+            } catch (e: ActivityNotFoundException) {
+                listening = false
+                bubble = null
+                showInput = true
+            }
+        }
+    }
 
     val mw = 56.dp
     val mh = 67.dp
@@ -291,6 +351,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                             reactMood = r.kind
                             reactUntil = tSec + 6f
                             jumpT = 0f
+                            bubbleHint = false
                             bubble = r.text
                         }
                         MascotEvents.markSeen(ctx)
@@ -358,9 +419,10 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
         }
 
         // Пузырь прячется сам через несколько секунд
-        LaunchedEffect(bubble) {
-            if (bubble != null) {
-                delay(5000)
+        LaunchedEffect(bubble, thinking, listening) {
+            val text = bubble
+            if (text != null && !thinking && !listening) {
+                delay(if (bubbleHint) 5000L else maxOf(7000L, text.length * 70L))
                 bubble = null
             }
         }
@@ -373,22 +435,31 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                 }
                 .size(mw, mh)
                 .pointerInput(Unit) {
-                    detectTapGestures(onTap = {
-                        when {
-                            mood == "sleep" -> {
-                                jumpT = 0f
-                                bubble = "Тсс… я сплю. Доброй ночи!"
-                            }
-                            bubble != null -> {
-                                bubble = null
-                                onHelperNow()
-                            }
-                            else -> {
-                                jumpT = 0f
-                                bubble = statusText(lessonsNow)
+                    detectTapGestures(
+                        onLongPress = { startVoice() },
+                        onTap = {
+                            when {
+                                mood == "sleep" -> {
+                                    jumpT = 0f
+                                    bubbleHint = false
+                                    bubble = "Тсс… я сплю. Доброй ночи!"
+                                }
+                                bubble != null && bubbleHint -> {
+                                    bubble = null
+                                    onHelperNow()
+                                }
+                                bubble != null -> {
+                                    bubble = null
+                                    speaker.stop()
+                                }
+                                else -> {
+                                    jumpT = 0f
+                                    bubbleHint = true
+                                    bubble = statusText(lessonsNow)
+                                }
                             }
                         }
-                    })
+                    )
                 }
                 .pointerInput(Unit) {
                     detectDragGestures(
@@ -426,17 +497,42 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                     .width(bw)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.94f))
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = {
+                            if (!thinking && !listening) {
+                                bubble = null
+                                speaker.stop()
+                            }
+                        })
+                    }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Column {
+                Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                     Text(b, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF12283D))
-                    Text(
-                        "Нажми на меня ещё раз — открою помощника",
-                        fontSize = 11.sp, color = Color(0xFF5A6B7B)
-                    )
+                    if (bubbleHint) {
+                        Text(
+                            "Нажми на меня ещё раз — открою помощника",
+                            fontSize = 11.sp, color = Color(0xFF5A6B7B)
+                        )
+                    } else if (!thinking && !listening && b.length > 40) {
+                        Text(
+                            "Нажми на облачко, чтобы закрыть. Зажми меня, чтобы спросить ещё.",
+                            fontSize = 11.sp, color = Color(0xFF5A6B7B)
+                        )
+                    }
                 }
             }
         }
+    }
+
+    if (showInput) {
+        AskDialog(
+            onAsk = { q ->
+                showInput = false
+                askQuestion(q)
+            },
+            onDismiss = { showInput = false }
+        )
     }
 }
 
@@ -499,6 +595,7 @@ fun MascotCard() {
             }
             Option("Спит ночью (с 22:00 до 7:00)", MascotPrefs.sleepAtNight, "sleep")
             Option("Радуется и грустит от оценок", MascotPrefs.reactions, "reactions")
+            MascotAiSettings()
         }
     }
 }

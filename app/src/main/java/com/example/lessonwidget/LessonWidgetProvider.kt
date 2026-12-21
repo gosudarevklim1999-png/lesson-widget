@@ -50,6 +50,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
         const val ACTION_REFRESH = "com.example.lessonwidget.REFRESH"
 
         fun refreshAll(context: Context) {
+            DayWidgetProvider.refreshAll(context)
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, LessonWidgetProvider::class.java))
             if (ids.isEmpty()) {
