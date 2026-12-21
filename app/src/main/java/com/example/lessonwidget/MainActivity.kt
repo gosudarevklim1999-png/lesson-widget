@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         QuietMode.resumeTick.value++
         QuietMode.refresh(this)
+        Reminders.refresh(this)
         NotifWatch.resumeTick.intValue++
         NotifWatch.ensure(this)
     }
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         // Расписание могли изменить: пересчитываем границы уроков
         QuietMode.refresh(this)
+        Reminders.refresh(this)
     }
 
     override fun onNewIntent(intent: Intent) {

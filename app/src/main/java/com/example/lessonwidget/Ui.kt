@@ -987,6 +987,8 @@ fun SettingsScreen(
             }
         }
 
+        GlassCard { RemindersCard() }
+
         GlassCard { MascotCard() }
 
         GlassCard { QuietCard() }
