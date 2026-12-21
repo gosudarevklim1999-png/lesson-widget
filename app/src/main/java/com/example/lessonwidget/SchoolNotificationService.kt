@@ -1,6 +1,7 @@
 package com.example.lessonwidget
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -10,6 +11,21 @@ import android.service.notification.StatusBarNotification
  * Все остальные уведомления сразу игнорируются и нигде не сохраняются.
  */
 class SchoolNotificationService : NotificationListenerService() {
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        NotifWatch.connected = true
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        NotifWatch.connected = false
+        // просим систему подключить службу снова
+        try {
+            NotificationListenerService.requestRebind(ComponentName(this, SchoolNotificationService::class.java))
+        } catch (e: Exception) {
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         try {
             GradeImporter.handle(applicationContext, sbn)
