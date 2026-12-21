@@ -264,4 +264,15 @@
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/iv_mascot"
+        android:layout_width="36dp"
+        android:layout_height="43dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="4dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
 </FrameLayout>

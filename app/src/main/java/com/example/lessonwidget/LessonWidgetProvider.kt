@@ -132,11 +132,12 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 v.setInt(viewId, "setImageAlpha", alpha)
             }
 
+            val mascotOn = store.wShowMascot && MascotPrefs.enabled && wDp >= 200 && hDp >= 110
             val showPanel = wDp >= 240 && store.wNextPos != 2
             val showTile = store.wShowEmoji && hDp >= 100
             val showDate = hDp >= 115
             val items = if (showPanel)
-                (((hDp - 20 - 75f * k) / (30f * k)).toInt()).coerceIn(0, 4) else 0
+                (((hDp - 20 - 75f * k) / (30f * k)).toInt() - (if (mascotOn) 1 else 0)).coerceIn(0, 4) else 0
 
             // левый блок
             text(R.id.tv_label, c.label, 11f * k, labelColor)
@@ -157,6 +158,14 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 v.setViewVisibility(R.id.iv_progress, View.VISIBLE)
             } else {
                 v.setViewVisibility(R.id.iv_progress, View.GONE)
+            }
+
+            // аватар-помощник в углу
+            if (mascotOn) {
+                v.setImageViewBitmap(R.id.iv_mascot, widgetMascotBitmap(context, all, now, 120))
+                v.setViewVisibility(R.id.iv_mascot, View.VISIBLE)
+            } else {
+                v.setViewVisibility(R.id.iv_mascot, View.GONE)
             }
             v.setViewVisibility(R.id.pill, if (c.pill.isEmpty() || hDp < 100) View.GONE else View.VISIBLE)
             text(R.id.tv_pill, c.pill, 11f * k, labelColor)
@@ -197,6 +206,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int) {
+            MascotPrefs.load(context)
             val store = ScheduleStore(context).apply { widgetScope = id }
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
@@ -264,8 +274,9 @@ class LessonWidgetProvider : AppWidgetProvider() {
 
             // что показывать при таком размере
             val pos = store.wNextPos
-            val maxRight = (((hDp - 56) / (15f * k)).toInt()).coerceIn(1, 4)
-            val maxBottom = if (wDp >= 300) 3 else 2
+            val mascotOn = store.wShowMascot && MascotPrefs.enabled && wDp >= 200 && hDp >= 110
+            val maxRight = (((hDp - 56) / (15f * k)).toInt() - (if (mascotOn) 2 else 0)).coerceIn(1, 4)
+            val maxBottom = ((if (wDp >= 300) 3 else 2) - (if (mascotOn) 1 else 0)).coerceAtLeast(1)
             val showRight = pos == 0 && wDp >= 250 && listLines.isNotEmpty()
             val showBottom = pos == 1 && listLines.isNotEmpty() && hDp >= 110
             val showThen = store.wShowNext && thenText.isNotEmpty() && hDp >= 95
@@ -295,6 +306,14 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 v.setViewVisibility(R.id.iv_progress, View.VISIBLE)
             } else {
                 v.setViewVisibility(R.id.iv_progress, View.GONE)
+            }
+
+            // аватар-помощник в углу
+            if (mascotOn) {
+                v.setImageViewBitmap(R.id.iv_mascot, widgetMascotBitmap(context, all, now, 120))
+                v.setViewVisibility(R.id.iv_mascot, View.VISIBLE)
+            } else {
+                v.setViewVisibility(R.id.iv_mascot, View.GONE)
             }
             text(R.id.tv_then, if (showThen) thenText else "", 12f * k, textColor)
 

@@ -215,6 +215,11 @@ class ScheduleStore(context: Context) {
         get() = prefs.getBoolean(wk("w_progress"), prefs.getBoolean("w_progress", true))
         set(v) = prefs.edit().putBoolean(wk("w_progress"), v).apply()
 
+    /** Аватар-помощник в углу виджета. */
+    var wShowMascot: Boolean
+        get() = prefs.getBoolean(wk("w_mascot"), prefs.getBoolean("w_mascot", true))
+        set(v) = prefs.edit().putBoolean(wk("w_mascot"), v).apply()
+
     /** Размер текста в приложении, %. */
     var appText: Int
         get() = prefs.getInt("app_text", 100)

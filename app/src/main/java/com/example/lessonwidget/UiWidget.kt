@@ -168,6 +168,7 @@ private fun WidgetBody(store: ScheduleStore, lessons: List<Lesson>, accent: Int)
     var showEmoji by remember { mutableStateOf(store.wShowEmoji) }
     var showFlakes by remember { mutableStateOf(store.wShowFlakes) }
     var showProgress by remember { mutableStateOf(store.wShowProgress) }
+    var showMascot by remember { mutableStateOf(store.wShowMascot) }
     var photoVersion by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
     val hasPhoto = remember(photoVersion) { store.hasPhoto() }
@@ -442,6 +443,7 @@ private fun WidgetBody(store: ScheduleStore, lessons: List<Lesson>, accent: Int)
                 SwitchRow("Смайлики", showEmoji) { showEmoji = it; store.wShowEmoji = it; refresh() }
                 SwitchRow("Снежинки", showFlakes) { showFlakes = it; store.wShowFlakes = it; refresh() }
                 SwitchRow("Полоска прогресса урока", showProgress) { showProgress = it; store.wShowProgress = it; refresh() }
+                SwitchRow("Аватар в углу виджета", showMascot) { showMascot = it; store.wShowMascot = it; refresh() }
             }
         }
 
