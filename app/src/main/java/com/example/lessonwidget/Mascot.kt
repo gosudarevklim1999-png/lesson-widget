@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -241,6 +242,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     var facingRight by remember { mutableStateOf(true) }
     var mood by remember { mutableStateOf("idle") }
     var bubbleHint by remember { mutableStateOf(true) }
+    var baseline by remember { mutableIntStateOf(0) }
     var thinking by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var showInput by remember { mutableStateOf(false) }
@@ -317,6 +319,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
             var dir = 1f
             var asleep = false
             var lastCheck = -10f
+            var lastBase = -100f
             var reactUntil = 0f
             var reactMood = "idle"
             var fallV = 0f
@@ -328,6 +331,12 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                     tSec += dt
                     if (jumpT < 1f) jumpT = (jumpT + dt / 0.45f).coerceAtMost(1f)
                     if (x > lim) x = lim
+
+                    // раз в полминуты: настроение от среднего балла
+                    if (tSec - lastBase >= 30f) {
+                        lastBase = tSec
+                        baseline = MascotMood.level(ctx)
+                    }
 
                     // раз в секунду: ночь или утро
                     if (tSec - lastCheck >= 1f) {
@@ -455,7 +464,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                                 else -> {
                                     jumpT = 0f
                                     bubbleHint = true
-                                    bubble = statusText(ScheduleStore(ctx).loadLessonsEffective())
+                                    bubble = statusText(ScheduleStore(ctx).loadLessonsEffective()) + MascotMood.comment(ctx)
                                 }
                             }
                         }
@@ -478,7 +487,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                 }
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, outfit)
+                drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, outfit, baseline)
             }
         }
 
@@ -625,7 +634,7 @@ fun widgetMascotBitmap(ctx: Context, lessons: List<Lesson>, now: LocalDateTime, 
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(w.toFloat(), h.toFloat())) {
         drawMascot(
             MascotPrefs.id, 0.9f, pose == "walk", 0.3f, true,
-            if (pose == "walk") "idle" else pose, MascotPrefs.outfit()
+            if (pose == "walk") "idle" else pose, MascotPrefs.outfit(), MascotMood.level(ctx)
         )
     }
     return img.asAndroidBitmap()
@@ -636,15 +645,15 @@ fun widgetMascotBitmap(ctx: Context, lessons: List<Lesson>, now: LocalDateTime, 
 
 private fun DrawScope.drawMascot(
     id: String, phase: Float, walking: Boolean, t: Float, facingRight: Boolean,
-    mood: String, outfit: Outfit
+    mood: String, outfit: Outfit, baseline: Int = 0
 ) {
     val k = size.width / 100f
     val blink = mood == "sleep" || (t % 3.4f) < 0.13f
     scale(k, k, pivot = Offset.Zero) {
         scale(if (facingRight) 1f else -1f, 1f, pivot = Offset(50f, 0f)) {
             when (id) {
-                "robot" -> drawRobot(phase, walking, t, blink, mood, outfit)
-                else -> drawSnowman(phase, walking, t, blink, mood, outfit)
+                "robot" -> drawRobot(phase, walking, t, blink, mood, outfit, baseline)
+                else -> drawSnowman(phase, walking, t, blink, mood, outfit, baseline)
             }
         }
     }
@@ -670,15 +679,40 @@ private fun DrawScope.drawZzz(t: Float, x0: Float, y0: Float) {
     }
 }
 
+/** Искорки вокруг головы, когда дела в школе идут хорошо. */
+private fun DrawScope.drawSparkles(t: Float) {
+    val spots = listOf(Triple(24f, 18f, 0f), Triple(78f, 28f, 1.7f), Triple(70f, 8f, 3.1f))
+    for ((x, y, shift) in spots) {
+        val s = 3.5f + 2f * (0.5f + 0.5f * sin(t * 3f + shift))
+        val a = 0.4f + 0.6f * (0.5f + 0.5f * sin(t * 3f + shift))
+        val star = Path().apply {
+            moveTo(x, y - s)
+            lineTo(x + s * 0.3f, y - s * 0.3f)
+            lineTo(x + s, y)
+            lineTo(x + s * 0.3f, y + s * 0.3f)
+            lineTo(x, y + s)
+            lineTo(x - s * 0.3f, y + s * 0.3f)
+            lineTo(x - s, y)
+            lineTo(x - s * 0.3f, y - s * 0.3f)
+            close()
+        }
+        drawPath(star, Color(0xFFFFE680).copy(alpha = a))
+    }
+}
+
 private fun DrawScope.drawSnowman(
-    phase: Float, walking: Boolean, t: Float, blink: Boolean, mood: String, outfit: Outfit
+    phase: Float, walking: Boolean, t: Float, blink: Boolean, mood: String, outfit: Outfit,
+    baseline: Int = 0
 ) {
     val happy = mood == "happy"
     val sad = mood == "sad"
     val sleep = mood == "sleep"
+    val high = baseline > 0 && mood == "idle"
+    val low = baseline < 0 && mood == "idle"
     val hop = when {
         happy -> abs(sin(t * 9f)) * 6f
         walking -> abs(sin(phase)) * 4f
+        high -> abs(sin(t * 3f)) * 2.5f
         else -> sin(t * (if (sleep) 1.3f else 2f)) * 0.8f
     }
     val sway = when {
@@ -760,10 +794,13 @@ private fun DrawScope.drawSnowman(
                     drawCircle(dark, 2.2f, Offset(56f, 27f))
                 }
             }
-            if (sad) {
-                // грустные брови и слезинка
+            if (sad || low) {
+                // грустные брови
                 drawLine(dark, Offset(43f, 22.5f), Offset(48.5f, 24.5f), strokeWidth = 1.5f, cap = StrokeCap.Round)
                 drawLine(dark, Offset(59f, 22.5f), Offset(53.5f, 24.5f), strokeWidth = 1.5f, cap = StrokeCap.Round)
+            }
+            if (sad) {
+                // слезинка
                 drawCircle(Color(0xFF6EC1FF), 1.6f, Offset(46f, 31f + (t * 6f) % 6f))
             }
             // очки
@@ -782,9 +819,9 @@ private fun DrawScope.drawSnowman(
             drawPath(nose, Color(0xFFFF8A2B))
             // рот
             when {
-                happy -> drawArc(dark, 15f, 150f, false, Offset(43f, 33.5f), Size(16f, 10f),
+                happy || high -> drawArc(dark, 15f, 150f, false, Offset(43f, 33.5f), Size(16f, 10f),
                     style = Stroke(width = 1.8f, cap = StrokeCap.Round))
-                sad -> drawArc(dark, 200f, 140f, false, Offset(44f, 38.5f), Size(12f, 7f),
+                sad || low -> drawArc(dark, 200f, 140f, false, Offset(44f, 38.5f), Size(12f, 7f),
                     style = Stroke(width = 1.6f, cap = StrokeCap.Round))
                 else -> drawArc(dark, 25f, 130f, false, Offset(44f, 34f), Size(14f, 8f),
                     style = Stroke(width = 1.6f, cap = StrokeCap.Round))
@@ -792,17 +829,22 @@ private fun DrawScope.drawSnowman(
         }
     }
     if (sleep) drawZzz(t, 64f, 16f)
+    if (high) drawSparkles(t)
 }
 
 private fun DrawScope.drawRobot(
-    phase: Float, walking: Boolean, t: Float, blink: Boolean, mood: String, outfit: Outfit
+    phase: Float, walking: Boolean, t: Float, blink: Boolean, mood: String, outfit: Outfit,
+    baseline: Int = 0
 ) {
     val happy = mood == "happy"
     val sad = mood == "sad"
     val sleep = mood == "sleep"
+    val high = baseline > 0 && mood == "idle"
+    val low = baseline < 0 && mood == "idle"
     val bob = when {
         happy -> abs(sin(t * 9f)) * 6f
         walking -> abs(sin(phase)) * 3f
+        high -> abs(sin(t * 3f)) * 2.5f
         else -> sin(t * (if (sleep) 1.3f else 2f)) * 0.8f
     }
     val (armL, armR) = when {
@@ -876,6 +918,10 @@ private fun DrawScope.drawRobot(
                 drawCircle(cyan, 3f, Offset(59f, 37f))
                 drawCircle(Color(0xFF6EC1FF), 1.5f, Offset(45f, 41f + (t * 6f) % 4f))
             }
+            low -> {
+                drawCircle(cyan, 3f, Offset(45f, 37f))
+                drawCircle(cyan, 3f, Offset(59f, 37f))
+            }
             else -> {
                 drawCircle(cyan, 4f, Offset(45f, 37f))
                 drawCircle(cyan, 4f, Offset(59f, 37f))
@@ -890,9 +936,9 @@ private fun DrawScope.drawRobot(
         }
         // рот
         when {
-            happy -> drawArc(cyan, 20f, 140f, false, Offset(45f, 38f), Size(14f, 9f),
+            happy || high -> drawArc(cyan, 20f, 140f, false, Offset(45f, 38f), Size(14f, 9f),
                 style = Stroke(width = 1.6f, cap = StrokeCap.Round))
-            sad -> drawArc(cyan, 200f, 140f, false, Offset(47f, 43f), Size(10f, 5f),
+            sad || low -> drawArc(cyan, 200f, 140f, false, Offset(47f, 43f), Size(10f, 5f),
                 style = Stroke(width = 1.5f, cap = StrokeCap.Round))
             else -> drawLine(cyan, Offset(47f, 44f), Offset(57f, 44f), strokeWidth = 1.5f, cap = StrokeCap.Round)
         }
@@ -908,4 +954,5 @@ private fun DrawScope.drawRobot(
         }
     }
     if (sleep) drawZzz(t, 68f, 14f)
+    if (high) drawSparkles(t)
 }

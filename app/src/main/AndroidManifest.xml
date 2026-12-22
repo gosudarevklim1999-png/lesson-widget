@@ -105,6 +105,18 @@
         </receiver>
 
         <receiver
+            android:name=".LiveReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.lessonwidget.LIVE_TICK" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".DayWidgetProvider"
             android:exported="true"
             android:label="Lesson Widget: день">

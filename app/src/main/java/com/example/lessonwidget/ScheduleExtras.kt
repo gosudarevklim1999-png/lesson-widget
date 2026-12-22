@@ -38,6 +38,7 @@ private fun applyChanges(ctx: Context) {
     LessonWidgetProvider.refreshAll(ctx)
     QuietMode.refresh(ctx)
     Reminders.refresh(ctx)
+    LiveNotification.refresh(ctx)
 }
 
 private fun showDate(iso: String): String = try {
