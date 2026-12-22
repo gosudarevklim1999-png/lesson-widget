@@ -124,14 +124,14 @@ object Reminders {
 
     /** Ближайшее напоминание из всех включённых, на неделю вперёд. */
     private fun nextEvent(ctx: Context, nowMs: Long): Ev? {
-        val lessons = ScheduleStore(ctx).loadLessons()
+        val store = ScheduleStore(ctx)
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val found = ArrayList<Ev>()
         for (off in 0..7) {
             val date = today.plusDays(off.toLong())
             val dow = date.dayOfWeek.value
-            val dayLessons = lessons.filter { it.day == dow }.sortedBy { it.startMin }
+            val dayLessons = store.lessonsOn(date).sortedBy { it.startMin }
             if (lessonOn) {
                 val list = if (eachLesson) dayLessons else dayLessons.take(1)
                 for (l in list) {
@@ -142,7 +142,7 @@ object Reminders {
             }
             if (eveningOn) {
                 val tomorrow = date.plusDays(1).dayOfWeek.value
-                if (lessons.any { it.day == tomorrow }) {
+                if (store.lessonsOn(date.plusDays(1)).isNotEmpty()) {
                     val t = date.atStartOfDay(zone).plusMinutes(eveningMin.toLong())
                         .toInstant().toEpochMilli()
                     found.add(Ev(t, "evening", 0L, tomorrow))
@@ -230,7 +230,7 @@ object Reminders {
             "lesson" -> {
                 if (late > 10 * 60_000L) return // телефон «спал», урок уже прошёл
                 val id = intent.getLongExtra("lesson", -1L)
-                val l = ScheduleStore(app).loadLessons().firstOrNull { it.id == id } ?: return
+                val l = ScheduleStore(app).lessonsOn(LocalDate.now()).firstOrNull { it.id == id } ?: return
                 val now = LocalDateTime.now()
                 val left = l.startMin - (now.hour * 60 + now.minute)
                 val title = if (left > 0) "Через $left мин: ${l.subject}" else "Начинается: ${l.subject}"
@@ -240,10 +240,19 @@ object Reminders {
             "evening" -> {
                 if (late > 2 * 3_600_000L) return
                 val day = intent.getIntExtra("day", 0)
-                val list = ScheduleStore(app).loadLessons().filter { it.day == day }.sortedBy { it.startMin }
+                val store = ScheduleStore(app)
+                val list = store.lessonsOn(LocalDate.now().plusDays(1)).sortedBy { it.startMin }
                 if (list.isEmpty()) return
                 val title = "Завтра ${DAYS[day - 1]}: уроков ${list.size}, первый в ${fmt(list.first().startMin)}"
                 val sb = StringBuilder(list.joinToString(", ") { DayWidgetProvider.shortSubject(it.subject) })
+                val notes = store.loadNotes()
+                val take = list.map { it.subject }.distinct().mapNotNull { s ->
+                    notes[s]?.takeIf { it.isNotBlank() }?.let { DayWidgetProvider.shortSubject(s) + ": " + it }
+                }
+                if (take.isNotEmpty()) {
+                    sb.append("\n\nВзять:")
+                    take.forEach { sb.append("\n• ").append(it) }
+                }
                 val homework = pendingHomework(app)
                 if (homework.isNotEmpty()) {
                     sb.append("\n\nНе сделано:")

@@ -79,7 +79,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
         private fun scheduleNext(context: Context) {
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
-            val lessons = ScheduleStore(context).loadLessons()
+            val lessons = ScheduleStore(context).loadLessonsEffective()
             val st = ScheduleLogic.compute(lessons, now.dayOfWeek.value, nowMin)
             val boundary = when {
                 st.current != null -> st.current.endMin
@@ -211,7 +211,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
             val store = ScheduleStore(context).apply { widgetScope = id }
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
-            val all = store.loadLessons()
+            val all = store.loadLessonsEffective()
             store.ensureSubjectColors(all)
             if (store.wLayout == 0) {
                 renderCards(context, manager, id, store, all, now)

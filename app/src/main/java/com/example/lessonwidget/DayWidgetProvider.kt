@@ -91,7 +91,7 @@ class DayWidgetProvider : AppWidgetProvider() {
         private fun scheduleNext(context: Context) {
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
-            val lessons = ScheduleStore(context).loadLessons()
+            val lessons = ScheduleStore(context).loadLessonsEffective()
             val st = ScheduleLogic.compute(lessons, now.dayOfWeek.value, nowMin)
             val boundary = when {
                 st.current != null -> st.current.endMin
@@ -188,10 +188,11 @@ class DayWidgetProvider : AppWidgetProvider() {
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
             val exact = nowMin + now.second / 60f
-            val all = store.loadLessons()
+            val all = store.loadLessonsEffective()
             val dow = now.dayOfWeek.value
             val today = all.filter { it.day == dow }.sortedBy { it.startMin }
             val st = ScheduleLogic.compute(all, dow, nowMin)
+            val vacation = store.isVacation(java.time.LocalDate.now())
             val (wDp, hDp) = sizeOf(manager, id)
             val k = minOf(wDp / 300f, hDp / 130f).coerceIn(0.6f, 1.6f)
 
@@ -236,7 +237,7 @@ class DayWidgetProvider : AppWidgetProvider() {
                     top.add("УРОК $n", RED, true)
                 }
                 mode == 2 -> top.add("Уроки закончились", GRAY)
-                else -> top.add("Выходной день", GRAY)
+                else -> top.add(if (vacation) "Каникулы" else "Выходной день", GRAY)
             }
             v.setTextViewText(R.id.tv_top, top)
             v.textSize(R.id.tv_top, 11f * k)
@@ -249,7 +250,7 @@ class DayWidgetProvider : AppWidgetProvider() {
                     store.emojiFor(full) + " " + name
                 }
                 mode == 2 -> "На сегодня всё"
-                else -> "Сегодня нет уроков"
+                else -> if (vacation) "Каникулы 🌴" else "Сегодня нет уроков"
             }
             val bigSp = when {
                 bigText.length > 16 -> 17f

@@ -252,7 +252,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
         thinking = true
         bubbleHint = false
         bubble = "Думаю…"
-        MascotAi.ask(ctx, q, lessonsNow, MASCOTS.firstOrNull { it.first == id }?.second ?: "Помощник") { result ->
+        MascotAi.ask(ctx, q, ScheduleStore(ctx).loadLessonsEffective(), MASCOTS.firstOrNull { it.first == id }?.second ?: "Помощник") { result ->
             thinking = false
             jumpT = 0f
             result.onSuccess { answer ->
@@ -340,7 +340,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                         } else if (!sleepNow && asleep) {
                             asleep = false
                             jumpT = 0f
-                            bubble = "Доброе утро! " + statusText(lessonsNow)
+                            bubble = "Доброе утро! " + statusText(ScheduleStore(ctx).loadLessonsEffective())
                         }
                     }
 
@@ -455,7 +455,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                                 else -> {
                                     jumpT = 0f
                                     bubbleHint = true
-                                    bubble = statusText(lessonsNow)
+                                    bubble = statusText(ScheduleStore(ctx).loadLessonsEffective())
                                 }
                             }
                         }

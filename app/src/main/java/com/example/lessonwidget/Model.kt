@@ -1,5 +1,6 @@
 package com.example.lessonwidget
 
+import java.time.LocalDate
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -444,6 +445,124 @@ class ScheduleStore(context: Context) {
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    // ───── Замены на один день, каникулы, пометки «что взять» ─────
+
+    /** Замены: дата (гггг-мм-дд) → полный список уроков этого дня. */
+    fun loadOverrides(): Map<String, List<Lesson>> {
+        val raw = prefs.getString("overrides", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            val result = LinkedHashMap<String, List<Lesson>>()
+            o.keys().forEach { date ->
+                val arr = o.getJSONArray(date)
+                result[date] = (0 until arr.length()).map {
+                    val l = arr.getJSONObject(it)
+                    Lesson(l.getLong("id"), l.getInt("day"), l.getString("subject"),
+                        l.getInt("start"), l.getInt("end"), l.optString("room", ""))
+                }
+            }
+            result
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveOverrides(map: Map<String, List<Lesson>>) {
+        val o = JSONObject()
+        map.forEach { (date, list) ->
+            val arr = JSONArray()
+            list.forEach {
+                arr.put(JSONObject()
+                    .put("id", it.id).put("day", it.day).put("subject", it.subject)
+                    .put("start", it.startMin).put("end", it.endMin).put("room", it.room))
+            }
+            o.put(date, arr)
+        }
+        prefs.edit().putString("overrides", o.toString()).apply()
+    }
+
+    /** Каникулы: пары «первый день, последний день» в формате гггг-мм-дд. */
+    fun loadVacations(): List<Pair<String, String>> {
+        val raw = prefs.getString("vacations", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Pair(o.getString("from"), o.getString("to"))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveVacations(list: List<Pair<String, String>>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("from", it.first).put("to", it.second)) }
+        prefs.edit().putString("vacations", arr.toString()).apply()
+    }
+
+    fun isVacation(date: LocalDate): Boolean = loadVacations().any {
+        try {
+            !date.isBefore(LocalDate.parse(it.first)) && !date.isAfter(LocalDate.parse(it.second))
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Пометки к предметам: «Физкультура» → «форма». */
+    fun loadNotes(): Map<String, String> {
+        val raw = prefs.getString("subject_notes", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            val result = LinkedHashMap<String, String>()
+            o.keys().forEach { result[it] = o.getString(it) }
+            result
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveNotes(map: Map<String, String>) {
+        val o = JSONObject()
+        map.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("subject_notes", o.toString()).apply()
+    }
+
+    /** Уроки на конкретную дату с учётом каникул и замен. */
+    fun lessonsOn(date: LocalDate): List<Lesson> {
+        if (isVacation(date)) return emptyList()
+        loadOverrides()[date.toString()]?.let { return it }
+        val dow = date.dayOfWeek.value
+        return loadLessons().filter { it.day == dow }
+    }
+
+    /**
+     * Расписание на ближайшие 7 дней, начиная с сегодняшнего, в привычном виде «по дням недели».
+     * Подходит всему, что считает по дням недели (виджеты, тихий режим): замены и каникулы уже учтены.
+     */
+    fun loadLessonsEffective(from: LocalDate = LocalDate.now()): List<Lesson> {
+        val base = loadLessons()
+        val overrides = loadOverrides()
+        val vacations = loadVacations()
+        val out = ArrayList<Lesson>()
+        for (off in 0..6) {
+            val date = from.plusDays(off.toLong())
+            val vacation = vacations.any {
+                try {
+                    !date.isBefore(LocalDate.parse(it.first)) && !date.isAfter(LocalDate.parse(it.second))
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            when {
+                vacation -> {}
+                overrides[date.toString()] != null -> out.addAll(overrides[date.toString()]!!)
+                else -> out.addAll(base.filter { it.day == date.dayOfWeek.value })
+            }
+        }
+        return out
     }
 
     fun saveLessons(list: List<Lesson>) {

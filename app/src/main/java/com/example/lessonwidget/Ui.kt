@@ -987,6 +987,8 @@ fun SettingsScreen(
             }
         }
 
+        GlassCard { ScheduleExtrasCard() }
+
         GlassCard { RemindersCard() }
 
         GlassCard { MascotCard() }
