@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
@@ -78,7 +79,10 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Canvas as GfxCanvas
 
 /** Все герои. Чтобы добавить нового, дорисуй его в drawMascot и добавь сюда пару «код to имя». */
-val MASCOTS = listOf("snowman" to "Снеговик", "robot" to "Робот")
+val MASCOTS = listOf(
+    "snowman" to "Снеговик", "robot" to "Робот",
+    "cat" to "Котик", "penguin" to "Пингвин", "fox" to "Лиса"
+)
 
 /** Наряды аватара. */
 data class Outfit(val hat: Boolean = false, val glasses: Boolean = false, val backpack: Boolean = false)
@@ -242,6 +246,8 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     var facingRight by remember { mutableStateOf(true) }
     var mood by remember { mutableStateOf("idle") }
     var bubbleHint by remember { mutableStateOf(true) }
+    var petUntil by remember { mutableFloatStateOf(-1f) }
+    var petStart by remember { mutableFloatStateOf(-10f) }
     var baseline by remember { mutableIntStateOf(0) }
     var thinking by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
@@ -366,9 +372,11 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                         MascotEvents.markSeen(ctx)
                     }
                     val reacting = tSec < reactUntil
+                    val petting = tSec < petUntil
                     mood = when {
                         asleep -> "sleep"
                         reacting -> reactMood
+                        petting -> "happy"
                         else -> "idle"
                     }
 
@@ -391,7 +399,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                         return@withFrameNanos
                     }
 
-                    if (asleep || reacting || bubbleOn) {
+                    if (asleep || reacting || petting || bubbleOn) {
                         walking = false
                         walkingNow = false
                         return@withFrameNanos
@@ -446,6 +454,17 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onLongPress = { startVoice() },
+                        onDoubleTap = {
+                            if (mood == "sleep") {
+                                jumpT = 0f
+                                bubbleHint = false
+                                bubble = "Хр-р… Он спит. Не буди!"
+                            } else {
+                                petStart = tSec
+                                petUntil = tSec + 2.5f
+                                jumpT = 0f
+                            }
+                        },
                         onTap = {
                             when {
                                 mood == "sleep" -> {
@@ -488,6 +507,8 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, outfit, baseline)
+                val petAge = tSec - petStart
+                if (petAge in 0f..2.5f) drawHearts(petAge)
             }
         }
 
@@ -575,7 +596,7 @@ fun MascotCard() {
             )
         }
         if (MascotPrefs.enabled) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MASCOTS.forEach { (code, name) ->
                     FilterChip(
                         selected = MascotPrefs.id == code,
@@ -643,7 +664,7 @@ fun widgetMascotBitmap(ctx: Context, lessons: List<Lesson>, now: LocalDateTime, 
 // ───────────────────────── Рисование героев ─────────────────────────
 // Всё рисуется в условных координатах 100 × 120, дальше масштабируется под размер.
 
-private fun DrawScope.drawMascot(
+internal fun DrawScope.drawMascot(
     id: String, phase: Float, walking: Boolean, t: Float, facingRight: Boolean,
     mood: String, outfit: Outfit, baseline: Int = 0
 ) {
@@ -653,6 +674,7 @@ private fun DrawScope.drawMascot(
         scale(if (facingRight) 1f else -1f, 1f, pivot = Offset(50f, 0f)) {
             when (id) {
                 "robot" -> drawRobot(phase, walking, t, blink, mood, outfit, baseline)
+                "cat", "fox", "penguin" -> drawCritter(id, phase, walking, t, blink, mood, outfit, baseline)
                 else -> drawSnowman(phase, walking, t, blink, mood, outfit, baseline)
             }
         }
@@ -677,6 +699,211 @@ private fun DrawScope.drawZzz(t: Float, x0: Float, y0: Float) {
             style = Stroke(width = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
+}
+
+/** Сердечки над головой, когда аватара гладят. */
+private fun DrawScope.drawHearts(age: Float) {
+    for (i in 0..2) {
+        val p = (age * 0.7f + i * 0.33f) % 1f
+        val x = size.width * (0.28f + 0.22f * i)
+        val y = size.height * 0.12f - p * size.height * 0.45f
+        val s = size.width * (0.07f + 0.015f * i)
+        val color = Color(0xFFFF6B8A).copy(alpha = 1f - p)
+        drawCircle(color, s * 0.55f, Offset(x - s * 0.5f, y))
+        drawCircle(color, s * 0.55f, Offset(x + s * 0.5f, y))
+        val tip = Path().apply {
+            moveTo(x - s * 1.0f, y + s * 0.2f)
+            lineTo(x + s * 1.0f, y + s * 0.2f)
+            lineTo(x, y + s * 1.4f)
+            close()
+        }
+        drawPath(tip, color)
+    }
+}
+
+/** Котик, пингвин и лиса: общий скелет, разные уши, хвост, мордочка и цвета. */
+private fun DrawScope.drawCritter(
+    kind: String, phase: Float, walking: Boolean, t: Float, blink: Boolean,
+    mood: String, outfit: Outfit, baseline: Int
+) {
+    val happy = mood == "happy"
+    val sad = mood == "sad"
+    val sleep = mood == "sleep"
+    val high = baseline > 0 && mood == "idle"
+    val low = baseline < 0 && mood == "idle"
+    val cat = kind == "cat"
+    val fox = kind == "fox"
+    val penguin = kind == "penguin"
+
+    val body = when {
+        cat -> Color(0xFF8E9AAF)
+        fox -> Color(0xFFE8793A)
+        else -> Color(0xFF263544)
+    }
+    val belly = when {
+        cat -> Color(0xFFF1F3F8)
+        fox -> Color(0xFFFFF1DC)
+        else -> Color(0xFFF4F7FA)
+    }
+    val limb = if (penguin) Color(0xFF1C2833) else body
+    val foot = if (penguin) Color(0xFFFF9F1C) else body
+    val ink = Color(0xFF1E2A36)
+    val pink = Color(0xFFF4A6B8)
+    val orange = Color(0xFFE8743B)
+
+    val hop = when {
+        happy -> abs(sin(t * 9f)) * 6f
+        walking -> abs(sin(phase)) * 3.5f
+        high -> abs(sin(t * 3f)) * 2.5f
+        else -> sin(t * (if (sleep) 1.3f else 2f)) * 0.8f
+    }
+    val sway = when {
+        walking -> sin(phase) * 3f
+        sleep -> -6f
+        sad -> 2f
+        else -> 0f
+    }
+    val (armL, armR) = when {
+        happy -> Pair(-18f + sin(t * 10f) * 4f, -18f - sin(t * 10f) * 4f)
+        walking -> Pair(sin(phase) * 8f, -sin(phase) * 8f)
+        sad -> Pair(6f, 6f)
+        else -> Pair(sin(t * 2.5f) * 1.5f, -sin(t * 2.5f) * 1.5f)
+    }
+    val lift1 = if (walking) max(0f, sin(phase)) * 5f else 0f
+    val lift2 = if (walking) max(0f, -sin(phase)) * 5f else 0f
+
+    drawOval(Color.Black.copy(alpha = 0.18f), topLeft = Offset(22f, 112f), size = Size(56f, 8f))
+    drawOval(foot, Offset(31f, 107f - lift1), Size(18f, 9f))
+    drawOval(foot, Offset(51f, 107f - lift2), Size(18f, 9f))
+
+    translate(0f, -hop) {
+        rotate(sway, pivot = Offset(50f, 116f)) {
+            // хвост
+            val wag = if (walking) sin(phase * 2f) * 6f else sin(t * 3f) * 4f
+            if (cat) {
+                drawLine(body, Offset(32f, 100f), Offset(10f, 80f + wag), strokeWidth = 7f, cap = StrokeCap.Round)
+            }
+            if (fox) {
+                rotate(-35f + wag, pivot = Offset(24f, 100f)) {
+                    drawOval(body, Offset(2f, 74f), Size(26f, 40f))
+                    drawOval(Color.White, Offset(3f, 74f), Size(24f, 13f))
+                }
+            }
+            // рюкзак за спиной
+            if (outfit.backpack) {
+                drawRoundRect(orange, Offset(22f, 62f), Size(13f, 30f), CornerRadius(5f))
+                drawRoundRect(Color(0xFFB4532A), Offset(24f, 74f), Size(9f, 8f), CornerRadius(2f))
+            }
+            // руки
+            drawLine(limb, Offset(30f, 70f), Offset(20f, 88f + armL), strokeWidth = 7f, cap = StrokeCap.Round)
+            drawLine(limb, Offset(70f, 70f), Offset(80f, 88f + armR), strokeWidth = 7f, cap = StrokeCap.Round)
+            // туловище и пузо
+            drawOval(body, Offset(26f, 54f), Size(48f, 58f))
+            drawOval(belly, Offset(34f, 64f), Size(32f, 44f))
+            if (outfit.backpack) {
+                drawLine(Color(0xFFB4532A), Offset(36f, 58f), Offset(38f, 84f), strokeWidth = 2.5f, cap = StrokeCap.Round)
+            }
+            // уши
+            if (cat) {
+                drawPath(Path().apply { moveTo(30f, 30f); lineTo(32f, 6f); lineTo(47f, 20f); close() }, body)
+                drawPath(Path().apply { moveTo(70f, 30f); lineTo(68f, 6f); lineTo(53f, 20f); close() }, body)
+                drawPath(Path().apply { moveTo(34f, 26f); lineTo(35f, 13f); lineTo(44f, 21f); close() }, pink)
+                drawPath(Path().apply { moveTo(66f, 26f); lineTo(65f, 13f); lineTo(56f, 21f); close() }, pink)
+            }
+            if (fox) {
+                drawPath(Path().apply { moveTo(29f, 30f); lineTo(28f, 2f); lineTo(47f, 19f); close() }, body)
+                drawPath(Path().apply { moveTo(71f, 30f); lineTo(72f, 2f); lineTo(53f, 19f); close() }, body)
+                drawPath(Path().apply { moveTo(33f, 24f); lineTo(31f, 9f); lineTo(43f, 19f); close() }, Color(0xFF4A2B1B))
+                drawPath(Path().apply { moveTo(67f, 24f); lineTo(69f, 9f); lineTo(57f, 19f); close() }, Color(0xFF4A2B1B))
+            }
+            // голова
+            drawCircle(body, 22f, Offset(50f, 40f))
+            if (penguin) {
+                drawOval(belly, Offset(31f, 31f), Size(17f, 22f))
+                drawOval(belly, Offset(52f, 31f), Size(17f, 22f))
+            }
+            if (fox) drawOval(Color.White, Offset(36f, 43f), Size(28f, 17f))
+
+            // глаза
+            val eyeY = if (penguin) 36f else 38f
+            val xl = 42f
+            val xr = 58f
+            when {
+                happy -> {
+                    drawArc(ink, 200f, 140f, false, Offset(xl - 3f, eyeY - 3f), Size(6f, 6f),
+                        style = Stroke(width = 1.8f, cap = StrokeCap.Round))
+                    drawArc(ink, 200f, 140f, false, Offset(xr - 3f, eyeY - 3f), Size(6f, 6f),
+                        style = Stroke(width = 1.8f, cap = StrokeCap.Round))
+                }
+                blink -> {
+                    drawLine(ink, Offset(xl - 3f, eyeY), Offset(xl + 3f, eyeY), strokeWidth = 1.8f, cap = StrokeCap.Round)
+                    drawLine(ink, Offset(xr - 3f, eyeY), Offset(xr + 3f, eyeY), strokeWidth = 1.8f, cap = StrokeCap.Round)
+                }
+                else -> {
+                    val r = if (low) 2.2f else 2.7f
+                    drawCircle(ink, r, Offset(xl, eyeY))
+                    drawCircle(ink, r, Offset(xr, eyeY))
+                    drawCircle(Color.White, 0.9f, Offset(xl + 0.9f, eyeY - 1f))
+                    drawCircle(Color.White, 0.9f, Offset(xr + 0.9f, eyeY - 1f))
+                }
+            }
+            if (sad || low) {
+                drawLine(ink, Offset(xl - 5f, eyeY - 6f), Offset(xl + 3f, eyeY - 4f), strokeWidth = 1.5f, cap = StrokeCap.Round)
+                drawLine(ink, Offset(xr + 5f, eyeY - 6f), Offset(xr - 3f, eyeY - 4f), strokeWidth = 1.5f, cap = StrokeCap.Round)
+            }
+            if (sad) drawCircle(Color(0xFF6EC1FF), 1.7f, Offset(xl, eyeY + 4f + (t * 6f) % 6f))
+            if (happy || high) {
+                drawCircle(pink.copy(alpha = 0.55f), 3.4f, Offset(35f, eyeY + 8f))
+                drawCircle(pink.copy(alpha = 0.55f), 3.4f, Offset(65f, eyeY + 8f))
+            }
+
+            // нос, рот
+            val mouthY = if (fox) 50f else 47f
+            if (penguin) {
+                drawPath(
+                    Path().apply { moveTo(44f, 43f); lineTo(56f, 43f); lineTo(50f, 51f); close() },
+                    Color(0xFFFF9F1C)
+                )
+            } else {
+                if (cat) {
+                    drawPath(Path().apply { moveTo(47.5f, 43f); lineTo(52.5f, 43f); lineTo(50f, 46f); close() }, pink)
+                    val whisker = Color.White.copy(alpha = 0.8f)
+                    drawLine(whisker, Offset(34f, 45f), Offset(20f, 42f), strokeWidth = 1.2f, cap = StrokeCap.Round)
+                    drawLine(whisker, Offset(34f, 48f), Offset(20f, 49f), strokeWidth = 1.2f, cap = StrokeCap.Round)
+                    drawLine(whisker, Offset(66f, 45f), Offset(80f, 42f), strokeWidth = 1.2f, cap = StrokeCap.Round)
+                    drawLine(whisker, Offset(66f, 48f), Offset(80f, 49f), strokeWidth = 1.2f, cap = StrokeCap.Round)
+                } else {
+                    drawCircle(ink, 3f, Offset(50f, 46f))
+                }
+                when {
+                    happy || high -> drawArc(ink, 15f, 150f, false, Offset(43f, mouthY - 1f), Size(14f, 9f),
+                        style = Stroke(width = 1.7f, cap = StrokeCap.Round))
+                    sad || low -> drawArc(ink, 200f, 140f, false, Offset(44f, mouthY + 2f), Size(12f, 6f),
+                        style = Stroke(width = 1.6f, cap = StrokeCap.Round))
+                    else -> {
+                        drawArc(ink, 0f, 180f, false, Offset(45f, mouthY - 3f), Size(5f, 5f),
+                            style = Stroke(width = 1.5f, cap = StrokeCap.Round))
+                        drawArc(ink, 0f, 180f, false, Offset(50f, mouthY - 3f), Size(5f, 5f),
+                            style = Stroke(width = 1.5f, cap = StrokeCap.Round))
+                    }
+                }
+            }
+            // очки
+            if (outfit.glasses) {
+                drawCircle(ink, 5.6f, Offset(xl, eyeY), style = Stroke(width = 1.4f))
+                drawCircle(ink, 5.6f, Offset(xr, eyeY), style = Stroke(width = 1.4f))
+                drawLine(ink, Offset(xl + 5.6f, eyeY), Offset(xr - 5.6f, eyeY), strokeWidth = 1.4f)
+            }
+            // шапочка
+            if (outfit.hat) {
+                drawArc(Color(0xFF3D7EDB), 180f, 180f, true, Offset(29f, 8f), Size(42f, 36f))
+                drawRoundRect(Color(0xFF9CC3F5), Offset(28f, 23f), Size(44f, 7f), CornerRadius(3.5f))
+                drawCircle(Color.White, 4f, Offset(50f, 7f))
+            }
+        }
+    }
+    if (sleep) drawZzz(t, 66f, 16f)
+    if (high) drawSparkles(t)
 }
 
 /** Искорки вокруг головы, когда дела в школе идут хорошо. */
