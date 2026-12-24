@@ -123,13 +123,6 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
                         "Приложение разбирает только уведомления «Новая оценка», остальные сразу игнорирует.",
                     fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f)
                 )
-                if (NotifWatch.granted(LocalContext.current)) {
-                    Text(
-                        "Доступ выдан, но система отключила службу. Выключи доступ и включи снова " +
-                            "или перезапусти телефон.",
-                        fontSize = 12.sp, color = Color(0xFFFFB74D)
-                    )
-                }
                 Button(onClick = onOpenSettings) { Text("Включить чтение уведомлений") }
                 Text(
                     "Если на Android 13 и новее переключатель недоступен: Настройки → Приложения → Lesson Widget → " +
@@ -151,7 +144,6 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     var version by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<String?>(null) } // null = «Сегодня»
     var showAch by remember { mutableStateOf(false) }
-    var showChart by remember { mutableStateOf(false) }
     var strict by remember { mutableStateOf(store.gradeStrict) }
     val all = remember(version) { store.grades() }
     val log = remember(version) { store.gradeLog() }
@@ -161,7 +153,7 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
     LaunchedEffect(Unit) {
         var last = store.gradeLogCount()
         while (true) {
-            listening = NotifWatch.granted(ctx) && NotifWatch.connected
+            listening = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
             val now = store.gradeLogCount()
             if (now != last) {
                 last = now
@@ -186,29 +178,22 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 FilterChip(
-                    selected = !showAch && !showChart && sel == null,
-                    onClick = { showAch = false; showChart = false; open = null },
+                    selected = !showAch && sel == null,
+                    onClick = { showAch = false; open = null },
                     label = { Text("Сегодня") }
                 )
             }
             item {
                 FilterChip(
                     selected = showAch,
-                    onClick = { showAch = true; showChart = false },
+                    onClick = { showAch = true },
                     label = { Text("🏆 Достижения") }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = showChart,
-                    onClick = { showChart = true; showAch = false },
-                    label = { Text("📈 График") }
                 )
             }
             items(subjects) { s ->
                 FilterChip(
-                    selected = !showAch && !showChart && s == sel,
-                    onClick = { showAch = false; showChart = false; open = s },
+                    selected = !showAch && s == sel,
+                    onClick = { showAch = false; open = s },
                     label = { Text(store.emojiFor(s) + " " + s) }
                 )
             }
@@ -216,8 +201,6 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
 
         if (showAch) {
             AchievementsView(all, Visits(store.visitDays(), store.visitBest()))
-        } else if (showChart) {
-            GradesChartView(store, all, subjects)
         } else if (sel == null) {
             GradesInbox(listening, log.filter { isToday(it.time) }) {
                 try {

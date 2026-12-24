@@ -79,7 +79,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -406,14 +405,11 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var bg by remember { mutableIntStateOf(store.bgTheme.coerceIn(0, BG_THEMES.lastIndex)) }
     var snow by remember { mutableStateOf(store.snow) }
     var drifts by remember { mutableStateOf(store.drifts) }
-    val winter = remember { Seasons.winterLike() }
     var accent by remember { mutableIntStateOf(store.widgetColor) }
     var liquid by remember { mutableStateOf(store.liquid) }
     var glassUi by remember { mutableFloatStateOf(store.glassUi / 100f) }
     var appText by remember { mutableFloatStateOf(store.appText / 100f) }
     var showHelper by remember { mutableStateOf(false) }
-    var barH by remember { mutableIntStateOf(0) }
-    remember { MascotPrefs.load(ctx) }
     var greetingOn by remember { mutableStateOf(store.greeting) }
     var showGreeting by rememberSaveable { mutableStateOf(store.greeting && !MainActivity.skipGreeting) }
     BackHandler(enabled = showHelper) { showHelper = false }
@@ -446,13 +442,13 @@ fun AppRoot(onLogout: () -> Unit = {}) {
 
     CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * appText)) {
         LessonTheme(accentColor) {
-            CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides (drifts && winter)) {
+            CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides drifts) {
                 Box(
                     Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(top, bottom)))
                 ) {
-                    if (snow) SeasonOverlay(blurMod)
-                    if (snow && drifts && winter) {
+                    if (snow) SnowOverlay(blurMod)
+                    if (snow && drifts) {
                         SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(blurMod))
                     }
                     if (showGreeting) {
@@ -466,13 +462,8 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
                         bottomBar = {
-                            if (liquid) {
-                                LiquidNavBar(
-                                    tabs, tab, glassStyle,
-                                    modifier = Modifier.onSizeChanged { barH = it.height }
-                                ) { i -> tab = i; showHelper = false }
-                            } else NavigationBar(
-                                modifier = Modifier.onSizeChanged { barH = it.height }.glass(
+                            NavigationBar(
+                                modifier = Modifier.glass(
                                     RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), glassStyle
                                 ),
                                 containerColor = Color.Transparent
@@ -552,9 +543,6 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                             }
                         }
                     }
-                    if (!showHelper && !showGreeting && MascotPrefs.enabled) {
-                        MascotLayer(lessons, barH, liquid) { showHelper = true }
-                    }
                 }
             }
         }
@@ -576,41 +564,21 @@ fun ScheduleScreen(
     var showAdd by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        // Компактная шапка: заголовок и помощник в одной тонкой строке
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Моё расписание", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            Text("Моё расписание", fontSize = 26.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f))
-            TextButton(
-                onClick = onHelper,
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-            ) { Text("💬 Помощник", fontSize = 14.sp) }
+            TextButton(onClick = onHelper) { Text("💬 Помощник") }
         }
-        // Все семь дней сразу, без прокрутки, невысокие
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        ScrollableTabRow(
+            selectedTabIndex = day - 1,
+            containerColor = Color.Transparent,
+            edgePadding = 8.dp
+        ) {
             DAYS.forEachIndexed { i, name ->
-                val selected = day == i + 1
-                val tint = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.75f)
-                Column(
-                    Modifier.weight(1f).height(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { day = i + 1 },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        name, fontSize = 15.sp, color = tint,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                    )
-                    Box(
-                        Modifier.padding(top = 2.dp).width(22.dp).height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (selected) tint else Color.Transparent)
-                    )
-                }
+                Tab(selected = day == i + 1, onClick = { day = i + 1 }, text = { Text(name) })
             }
         }
         AnimatedContent(
@@ -626,7 +594,7 @@ fun ScheduleScreen(
             val todays = lessons.filter { it.day == d }.sortedBy { it.startMin }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (todays.isEmpty()) {
@@ -971,7 +939,7 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Жидкое стекло", fontWeight = FontWeight.SemiBold)
-                        Text("Выключено — обычный плотный фон и обычная нижняя панель. Стекло подстраивается под цвет фона, вкладки становятся плавающей стеклянной панелью",
+                        Text("Выключено — обычный плотный фон. Стекло подстраивается под цвет фона",
                             fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
                     }
                     Switch(checked = liquid, onCheckedChange = onLiquid)
@@ -987,18 +955,6 @@ fun SettingsScreen(
                 Slider(value = appText, onValueChange = onAppText, valueRange = 0.8f..1.3f)
             }
         }
-
-        GlassCard { ScheduleExtrasCard() }
-
-        GlassCard { RemindersCard() }
-
-        GlassCard { LiveCard() }
-
-        GlassCard { MascotCard() }
-
-        GlassCard { GamesCard() }
-
-        GlassCard { QuietCard() }
 
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
