@@ -79,7 +79,7 @@ object QuietMode {
         }
         val now = LocalDateTime.now()
         val nowMin = now.hour * 60 + now.minute
-        val lessons = ScheduleStore(app).loadLessonsEffective()
+        val lessons = ScheduleStore(app).loadLessonsEffective(includeClubs = false)
         val st = ScheduleLogic.compute(lessons, now.dayOfWeek.value, nowMin)
 
         if (st.current != null) engage(app) else release(app)

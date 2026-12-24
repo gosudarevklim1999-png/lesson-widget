@@ -406,6 +406,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var bg by remember { mutableIntStateOf(store.bgTheme.coerceIn(0, BG_THEMES.lastIndex)) }
     var snow by remember { mutableStateOf(store.snow) }
     var drifts by remember { mutableStateOf(store.drifts) }
+    val winter = remember { Seasons.winterLike() }
     var accent by remember { mutableIntStateOf(store.widgetColor) }
     var liquid by remember { mutableStateOf(store.liquid) }
     var glassUi by remember { mutableFloatStateOf(store.glassUi / 100f) }
@@ -445,13 +446,13 @@ fun AppRoot(onLogout: () -> Unit = {}) {
 
     CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * appText)) {
         LessonTheme(accentColor) {
-            CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides drifts) {
+            CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides (drifts && winter)) {
                 Box(
                     Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(top, bottom)))
                 ) {
-                    if (snow) SnowOverlay(blurMod)
-                    if (snow && drifts) {
+                    if (snow) SeasonOverlay(blurMod)
+                    if (snow && drifts && winter) {
                         SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(blurMod))
                     }
                     if (showGreeting) {

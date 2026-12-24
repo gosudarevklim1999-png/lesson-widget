@@ -117,6 +117,7 @@ fun GradesChartView(store: ScheduleStore, all: Map<String, List<Grade>>, subject
                     }
                 }
             }
+            WeekShareButton(store)
         } else {
             val list = all[current] ?: emptyList()
             GlassCard {

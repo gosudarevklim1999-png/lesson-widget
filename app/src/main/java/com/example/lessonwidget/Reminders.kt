@@ -148,6 +148,20 @@ object Reminders {
                     found.add(Ev(t, "evening", 0L, tomorrow))
                 }
             }
+            if (Birthdays.hasAny(ctx)) {
+                if (Birthdays.on(ctx, date.plusDays(1)).isNotEmpty()) {
+                    val t = date.atStartOfDay(zone).plusMinutes(19 * 60L).toInstant().toEpochMilli()
+                    found.add(Ev(t, "bday_eve", 0L, 0))
+                }
+                if (Birthdays.on(ctx, date).isNotEmpty()) {
+                    val t = date.atStartOfDay(zone).plusMinutes(8 * 60L).toInstant().toEpochMilli()
+                    found.add(Ev(t, "bday", 0L, 0))
+                }
+            }
+            if (Pack.morningOn(ctx) && store.lessonsOn(date).isNotEmpty()) {
+                val t = date.atStartOfDay(zone).plusMinutes(7 * 60L + 15L).toInstant().toEpochMilli()
+                found.add(Ev(t, "pack", 0L, dow))
+            }
         }
         return found.filter { it.at > nowMs + 5_000 }.minByOrNull { it.at }
     }
@@ -168,7 +182,7 @@ object Reminders {
         val app = ctx.applicationContext
         load(app)
         val am = alarmManager(app)
-        if (!lessonOn && !eveningOn) {
+        if (!lessonOn && !eveningOn && !Pack.morningOn(app) && !Birthdays.hasAny(app)) {
             am.cancel(pending(app, null))
             return
         }
@@ -236,6 +250,30 @@ object Reminders {
                 val title = if (left > 0) "Через $left мин: ${l.subject}" else "Начинается: ${l.subject}"
                 val room = if (l.room.isNotBlank()) "каб. ${l.room}, " else ""
                 post(app, (id % 100000).toInt() + 1000, CH_LESSON, title, room + "${fmt(l.startMin)}–${fmt(l.endMin)}")
+            }
+            "bday_eve", "bday" -> {
+                if (late > 3 * 3_600_000L) return
+                val eve = intent.getStringExtra("kind") == "bday_eve"
+                val date = if (eve) LocalDate.now().plusDays(1) else LocalDate.now()
+                val names = Birthdays.on(app, date).map { it.name }
+                if (names.isEmpty()) return
+                val joined = names.joinToString(", ")
+                if (eve) {
+                    post(app, 7201, CH_EVENING, "Завтра день рождения 🎂", "Завтра день рождения: $joined. Не забудь поздравить!")
+                } else {
+                    post(app, 7202, CH_EVENING, "Сегодня день рождения 🎉", "Сегодня день рождения: $joined. Поздравь!")
+                }
+            }
+            "pack" -> {
+                if (late > 2 * 3_600_000L) return
+                val today = LocalDate.now()
+                val done = Pack.checked(app, today)
+                val left = Pack.items(ScheduleStore(app), today).filter { it.first !in done }
+                if (left.isEmpty()) return
+                val sb = StringBuilder()
+                left.take(6).forEach { sb.append("• ").append(it.second).append("\n") }
+                if (left.size > 6) sb.append("и ещё ${left.size - 6}")
+                post(app, 7301, CH_LESSON, "Проверь рюкзак", sb.toString().trim())
             }
             "evening" -> {
                 if (late > 2 * 3_600_000L) return

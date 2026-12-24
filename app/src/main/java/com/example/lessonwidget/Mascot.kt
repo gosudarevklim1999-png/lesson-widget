@@ -106,6 +106,8 @@ object MascotPrefs {
         private set
     var reactions by mutableStateOf(true)
         private set
+    var seasonal by mutableStateOf(true)
+        private set
 
     fun outfit() = Outfit(hat, glasses, backpack)
 
@@ -122,6 +124,7 @@ object MascotPrefs {
         backpack = p.getBoolean("backpack", false)
         sleepAtNight = p.getBoolean("sleep", true)
         reactions = p.getBoolean("reactions", true)
+        seasonal = p.getBoolean("seasonal", true)
         loaded = true
     }
 
@@ -143,6 +146,7 @@ object MascotPrefs {
             "backpack" -> backpack = value
             "sleep" -> sleepAtNight = value
             "reactions" -> reactions = value
+            "seasonal" -> seasonal = value
         }
         prefs(ctx).edit().putBoolean(key, value).apply()
     }
@@ -316,6 +320,17 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
         val lift = with(density) { 22.dp.toPx() }
 
         LaunchedEffect(Unit) { MascotEvents.restore(ctx) }
+
+        // день рождения: аватар напоминает и подсказывает поздравление
+        LaunchedEffect(Unit) {
+            val greeting = Birthdays.greetingForToday(ctx)
+            if (greeting != null) {
+                delay(2500)
+                bubbleHint = false
+                jumpT = 0f
+                bubble = greeting
+            }
+        }
 
         LaunchedEffect(Unit) {
             var last = 0L
@@ -625,6 +640,7 @@ fun MascotCard() {
             }
             Option("Спит ночью (с 22:00 до 7:00)", MascotPrefs.sleepAtNight, "sleep")
             Option("Радуется и грустит от оценок", MascotPrefs.reactions, "reactions")
+            Option("Сезонные и праздничные наряды", MascotPrefs.seasonal, "seasonal")
             MascotAiSettings()
         }
     }
@@ -698,6 +714,78 @@ private fun DrawScope.drawZzz(t: Float, x0: Float, y0: Float) {
             path, Color.White.copy(alpha = 1f - p),
             style = Stroke(width = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
+    }
+}
+
+private fun seasonOrNull(): Season? = if (MascotPrefs.seasonal) Seasons.current() else null
+
+/** Сезонные и праздничные наряды: колпак, шляпа ведьмы, веночек, очки от солнца, листик. */
+private fun DrawScope.drawSeasonGear(
+    season: Season?, cx: Float, top: Float, w: Float,
+    eyeCx: Float, eyeY: Float, eyeDx: Float, hatOk: Boolean, glassesOk: Boolean
+) {
+    if (season == null) return
+    when (season) {
+        Season.NEW_YEAR -> if (hatOk) {
+            val peakX = cx + w * 0.3f
+            val peakY = top - w * 0.55f
+            drawPath(
+                Path().apply {
+                    moveTo(cx - w / 2f, top + 6f)
+                    lineTo(cx + w / 2f, top + 6f)
+                    lineTo(peakX, peakY)
+                    close()
+                },
+                Color(0xFFD9453B)
+            )
+            drawRoundRect(Color.White, Offset(cx - w / 2f - 1f, top + 3f), Size(w + 2f, 7f), CornerRadius(3.5f))
+            drawCircle(Color.White, 4f, Offset(peakX, peakY))
+        }
+        Season.HALLOWEEN -> if (hatOk) {
+            val purple = Color(0xFF3B2A5A)
+            drawOval(purple, Offset(cx - w * 0.7f, top), Size(w * 1.4f, 8f))
+            drawPath(
+                Path().apply {
+                    moveTo(cx - w * 0.38f, top + 4f)
+                    lineTo(cx + w * 0.38f, top + 4f)
+                    lineTo(cx + w * 0.12f, top - w * 0.85f)
+                    close()
+                },
+                purple
+            )
+            drawRect(Color(0xFFFF8A2B), Offset(cx - w * 0.36f, top - 2f), Size(w * 0.72f, 5f))
+        }
+        Season.SPRING -> if (hatOk) {
+            val colors = listOf(Color(0xFFF7B6D2), Color(0xFFFFD34D), Color(0xFFB8E986))
+            for (i in -2..2) {
+                val fx = cx + i * w * 0.2f
+                val fy = top + 4f + abs(i) * 2.5f
+                val petal = colors[(i + 2) % 3]
+                drawCircle(petal, 2.6f, Offset(fx - 2f, fy))
+                drawCircle(petal, 2.6f, Offset(fx + 2f, fy))
+                drawCircle(petal, 2.6f, Offset(fx, fy - 2f))
+                drawCircle(petal, 2.6f, Offset(fx, fy + 2f))
+                drawCircle(Color(0xFFFFE680), 1.7f, Offset(fx, fy))
+            }
+        }
+        Season.SUMMER -> if (glassesOk) {
+            val lens = Color(0xFF1A1A22)
+            drawRoundRect(lens, Offset(eyeCx - eyeDx - 6.5f, eyeY - 4.5f), Size(13f, 9f), CornerRadius(3.5f))
+            drawRoundRect(lens, Offset(eyeCx + eyeDx - 6.5f, eyeY - 4.5f), Size(13f, 9f), CornerRadius(3.5f))
+            drawLine(lens, Offset(eyeCx - eyeDx + 6.5f, eyeY - 1.5f), Offset(eyeCx + eyeDx - 6.5f, eyeY - 1.5f), strokeWidth = 1.6f)
+            drawLine(
+                Color.White.copy(alpha = 0.5f), Offset(eyeCx - eyeDx - 4f, eyeY - 2.5f),
+                Offset(eyeCx - eyeDx - 1f, eyeY - 2.5f), strokeWidth = 1f, cap = StrokeCap.Round
+            )
+        }
+        Season.AUTUMN -> if (hatOk) {
+            val lx = cx - w * 0.25f
+            rotate(-25f, pivot = Offset(lx, top + 4f)) {
+                drawOval(Color(0xFFE8793A), Offset(lx - 4f, top - 3f), Size(8f, 14f))
+                drawLine(Color(0xFF8C5A2B), Offset(lx, top + 11f), Offset(lx, top + 15f), strokeWidth = 1.2f)
+            }
+        }
+        Season.WINTER -> {}
     }
 }
 
@@ -894,6 +982,7 @@ private fun DrawScope.drawCritter(
                 drawCircle(ink, 5.6f, Offset(xr, eyeY), style = Stroke(width = 1.4f))
                 drawLine(ink, Offset(xl + 5.6f, eyeY), Offset(xr - 5.6f, eyeY), strokeWidth = 1.4f)
             }
+            drawSeasonGear(seasonOrNull(), 50f, 18f, 38f, 50f, eyeY, 8f, !outfit.hat, !outfit.glasses)
             // шапочка
             if (outfit.hat) {
                 drawArc(Color(0xFF3D7EDB), 180f, 180f, true, Offset(29f, 8f), Size(42f, 36f))
@@ -1036,6 +1125,7 @@ private fun DrawScope.drawSnowman(
                 drawCircle(dark, 4.4f, Offset(56f, 27f), style = Stroke(width = 1.4f))
                 drawLine(dark, Offset(50.3f, 27f), Offset(51.7f, 27f), strokeWidth = 1.4f)
             }
+            drawSeasonGear(seasonOrNull(), 50f, 15f, 28f, 51f, 27f, 5f, !outfit.hat, !outfit.glasses)
             // нос-морковка
             val nose = Path().apply {
                 moveTo(51f, 30f)
@@ -1173,6 +1263,7 @@ private fun DrawScope.drawRobot(
         drawLine(dark, Offset(50f, 22f), Offset(50f, 11f), strokeWidth = 2f, cap = StrokeCap.Round)
         drawCircle(red.copy(alpha = red.alpha * 0.25f), 6f + sin(t * 5f), Offset(50f, 9f))
         drawCircle(red, 4f, Offset(50f, 9f))
+        drawSeasonGear(seasonOrNull(), 50f, 22f, 40f, 52f, 37f, 7f, !outfit.hat, !outfit.glasses)
         // шапочка
         if (outfit.hat) {
             drawArc(Color(0xFF3D7EDB), 180f, 180f, true, Offset(31f, 8f), Size(38f, 28f))

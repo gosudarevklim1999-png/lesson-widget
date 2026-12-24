@@ -40,6 +40,9 @@ fun lessonTime(l: Lesson): String =
     "${fmt(l.startMin)} — ${fmt(l.endMin)}" + if (l.room.isNotBlank()) " · каб. ${l.room}" else ""
 
 /** Хранилище: расписание и настройки в SharedPreferences. */
+/** Кружок или секция после школы. */
+data class Club(val id: Long, val name: String, val day: Int, val start: Int, val end: Int, val room: String)
+
 class ScheduleStore(context: Context) {
     private val prefsName = AccountManager.activePrefs(context)
     private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
@@ -530,19 +533,47 @@ class ScheduleStore(context: Context) {
         prefs.edit().putString("subject_notes", o.toString()).apply()
     }
 
+    // ───── Кружки и секции ─────
+
+    fun loadClubs(): List<Club> {
+        val raw = prefs.getString("clubs", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Club(o.getLong("id"), o.getString("name"), o.getInt("day"), o.getInt("start"), o.getInt("end"), o.optString("room", ""))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveClubs(list: List<Club>) {
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(JSONObject().put("id", it.id).put("name", it.name).put("day", it.day)
+                .put("start", it.start).put("end", it.end).put("room", it.room))
+        }
+        prefs.edit().putString("clubs", arr.toString()).apply()
+    }
+
+    /** Кружки как уроки (с отрицательным id, чтобы отличать от школьных). */
+    fun clubLessons(dow: Int): List<Lesson> = loadClubs().filter { it.day == dow }
+        .map { Lesson(-it.id, it.day, it.name, it.start, it.end, it.room) }
+
     /** Уроки на конкретную дату с учётом каникул и замен. */
     fun lessonsOn(date: LocalDate): List<Lesson> {
         if (isVacation(date)) return emptyList()
-        loadOverrides()[date.toString()]?.let { return it }
         val dow = date.dayOfWeek.value
-        return loadLessons().filter { it.day == dow }
+        val school = loadOverrides()[date.toString()] ?: loadLessons().filter { it.day == dow }
+        return school + clubLessons(dow)
     }
 
     /**
      * Расписание на ближайшие 7 дней, начиная с сегодняшнего, в привычном виде «по дням недели».
      * Подходит всему, что считает по дням недели (виджеты, тихий режим): замены и каникулы уже учтены.
      */
-    fun loadLessonsEffective(from: LocalDate = LocalDate.now()): List<Lesson> {
+    fun loadLessonsEffective(from: LocalDate = LocalDate.now(), includeClubs: Boolean = true): List<Lesson> {
         val base = loadLessons()
         val overrides = loadOverrides()
         val vacations = loadVacations()
@@ -561,6 +592,7 @@ class ScheduleStore(context: Context) {
                 overrides[date.toString()] != null -> out.addAll(overrides[date.toString()]!!)
                 else -> out.addAll(base.filter { it.day == date.dayOfWeek.value })
             }
+            if (!vacation && includeClubs) out.addAll(clubLessons(date.dayOfWeek.value))
         }
         return out
     }

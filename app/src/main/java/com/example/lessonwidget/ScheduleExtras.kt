@@ -34,7 +34,7 @@ import java.time.format.DateTimeFormatter
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
-private fun applyChanges(ctx: Context) {
+internal fun applyChanges(ctx: Context) {
     LessonWidgetProvider.refreshAll(ctx)
     QuietMode.refresh(ctx)
     Reminders.refresh(ctx)
@@ -61,11 +61,17 @@ fun ScheduleExtrasCard() {
         OutlinedButton(onClick = { dialog = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Замены на день") }
         OutlinedButton(onClick = { dialog = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Каникулы") }
         OutlinedButton(onClick = { dialog = 3 }, modifier = Modifier.fillMaxWidth()) { Text("Что взять на уроки") }
+        OutlinedButton(onClick = { dialog = 6 }, modifier = Modifier.fillMaxWidth()) { Text("Рюкзак на завтра") }
+        OutlinedButton(onClick = { dialog = 4 }, modifier = Modifier.fillMaxWidth()) { Text("Кружки и секции") }
+        OutlinedButton(onClick = { dialog = 5 }, modifier = Modifier.fillMaxWidth()) { Text("Дни рождения") }
     }
     when (dialog) {
         1 -> ReplacementsDialog { dialog = 0 }
         2 -> VacationsDialog { dialog = 0 }
         3 -> NotesDialog { dialog = 0 }
+        4 -> ClubsDialog { dialog = 0 }
+        5 -> BirthdaysDialog { dialog = 0 }
+        6 -> PackDialog { dialog = 0 }
     }
 }
 
