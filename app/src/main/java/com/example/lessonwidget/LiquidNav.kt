@@ -78,6 +78,7 @@ fun LiquidNavBar(
         BoxWithConstraints(
             Modifier.fillMaxWidth()
                 .height(64.dp)
+                .refraction(32.dp)
                 .glass(barShape, glass)
                 .border(1.dp, Color.White.copy(alpha = 0.28f), barShape)
                 .padding(5.dp)

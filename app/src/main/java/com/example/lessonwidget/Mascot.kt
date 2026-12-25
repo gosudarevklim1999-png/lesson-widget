@@ -261,6 +261,8 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     var thinking by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var showInput by remember { mutableStateOf(false) }
+    val wearContext = LocalContext.current
+    remember { Wear.load(wearContext) }
     var topic by remember { mutableStateOf<Topic?>(null) }
     LaunchedEffect(bubble) {
         if (bubble == null) {
@@ -278,12 +280,14 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     val askQuestion: (String) -> Unit = { q ->
         thinking = true
         topic = Topic.detect(q)
+        ChatLog.add(ctx, true, q)
         bubbleHint = false
         bubble = "Думаю…"
         MascotAi.ask(ctx, q, ScheduleStore(ctx).loadLessonsEffective(), MASCOTS.firstOrNull { it.first == id }?.second ?: "Помощник") { result ->
             thinking = false
             jumpT = 0f
             result.onSuccess { answer ->
+                ChatLog.add(ctx, false, answer)
                 bubble = answer
                 if (MascotAi.speakAnswers(ctx)) speaker.speak(answer)
             }.onFailure { e ->
@@ -551,7 +555,9 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                 )
                 HeadGear.hidden = covers
                 val worn = if (covers) outfit.copy(hat = false) else outfit
-                drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, worn, baseline)
+                drawDressed(id, worn, Wear.crown && !covers, Wear.tie) { dressed ->
+                    drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, dressed, baseline)
+                }
                 HeadGear.hidden = false
                 val petAge = tSec - petStart
                 if (petAge in 0f..2.5f) drawHearts(petAge)

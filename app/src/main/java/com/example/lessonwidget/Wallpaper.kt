@@ -31,6 +31,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import java.io.File
 
 val LocalBackdrop = compositionLocalOf<Bitmap?> { null }
@@ -162,15 +164,15 @@ half4 main(float2 p) {
 """
 
 @Composable
-fun Modifier.refraction(): Modifier {
+fun Modifier.refraction(corner: Dp = 22.dp): Modifier {
     val backdrop = LocalBackdrop.current
     if (Build.VERSION.SDK_INT < 33 || backdrop == null || !LocalGlass.current.liquid) return this
-    return lens(backdrop)
+    return lens(backdrop, corner)
 }
 
 @RequiresApi(33)
 @Composable
-private fun Modifier.lens(backdrop: Bitmap): Modifier {
+private fun Modifier.lens(backdrop: Bitmap, round: Dp): Modifier {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val shader = remember(backdrop) {
         RuntimeShader(LENS).apply {
@@ -181,7 +183,7 @@ private fun Modifier.lens(backdrop: Bitmap): Modifier {
     return this
         .onGloballyPositioned { origin = it.positionInRoot() }
         .drawBehind {
-            val corner = 22f * density
+            val corner = round.toPx()
             shader.setFloatUniform("size", size.width, size.height)
             shader.setFloatUniform("origin", origin.x, origin.y)
             shader.setFloatUniform("radius", corner)
