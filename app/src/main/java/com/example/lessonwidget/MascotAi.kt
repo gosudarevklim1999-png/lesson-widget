@@ -46,6 +46,20 @@ object MascotAi {
     private const val FILE = "mascot_ai"
     private const val API_URL = "https://api.deepseek.com/chat/completions"
     private const val MODEL = "deepseek-flash"
+    private const val BLAZE_URL = "https://api.blazeapi.org/paid/v1/chat/completions"
+    private const val BLAZE_MODEL = "free/kimi-k3.1-pro"
+
+    fun useBlaze(ctx: Context): Boolean = prefs(ctx).getBoolean("blaze", false)
+    fun setUseBlaze(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean("blaze", value).apply()
+    }
+
+    fun blazeModel(ctx: Context): String = prefs(ctx).getString("blaze_model", BLAZE_MODEL) ?: BLAZE_MODEL
+    fun setBlazeModel(ctx: Context, value: String) {
+        prefs(ctx).edit().putString("blaze_model", value.trim()).apply()
+    }
+
+    private fun keyName(ctx: Context) = if (useBlaze(ctx)) "blaze_key" else "key"
 
     private val main = Handler(Looper.getMainLooper())
     private val history = ArrayList<Pair<String, String>>()
@@ -53,10 +67,10 @@ object MascotAi {
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun key(ctx: Context): String = prefs(ctx).getString("key", "")?.trim().orEmpty()
+    fun key(ctx: Context): String = prefs(ctx).getString(keyName(ctx), "")?.trim().orEmpty()
     fun hasKey(ctx: Context): Boolean = key(ctx).isNotEmpty()
     fun setKey(ctx: Context, value: String) {
-        prefs(ctx).edit().putString("key", value.trim()).apply()
+        prefs(ctx).edit().putString(keyName(ctx), value.trim()).apply()
     }
 
     fun speakAnswers(ctx: Context): Boolean = prefs(ctx).getBoolean("speak", false)
@@ -96,9 +110,11 @@ object MascotAi {
         val apiKey = key(ctx)
         val system = systemPrompt(hero, lessons)
         val past = history.takeLast(6).toList()
+        val blaze = useBlaze(ctx)
+        val model = if (blaze) blazeModel(ctx) else MODEL
         Thread {
             val result: Result<String> = try {
-                Result.success(request(apiKey, system, past, question))
+                Result.success(request(apiKey, system, past, question, blaze, model))
             } catch (e: ApiError) {
                 Result.failure(e)
             } catch (e: IOException) {
@@ -118,8 +134,10 @@ object MascotAi {
     }
 
     private fun request(
-        apiKey: String, system: String, past: List<Pair<String, String>>, question: String
+        apiKey: String, system: String, past: List<Pair<String, String>>, question: String,
+        blaze: Boolean, model: String
     ): String {
+        val service = if (blaze) "BlazeAPI" else "DeepSeek"
         val msgs = JSONArray()
         msgs.put(JSONObject().put("role", "system").put("content", system))
         past.forEach { msgs.put(JSONObject().put("role", it.first).put("content", it.second)) }
@@ -127,15 +145,15 @@ object MascotAi {
 
         for (attempt in 0..1) {
             val body = JSONObject()
-                .put("model", MODEL)
+                .put("model", model)
                 .put("messages", msgs)
-                .put("max_tokens", 400)
+                .put("max_tokens", if (blaze) 1500 else 400)
                 .put("temperature", 0.6)
                 .put("stream", false)
             // быстрый ответ без «размышлений»; если сервис не принял параметр, повторим без него
-            if (attempt == 0) body.put("thinking", JSONObject().put("type", "disabled"))
+            if (attempt == 0 && !blaze) body.put("thinking", JSONObject().put("type", "disabled"))
 
-            val conn = URL(API_URL).openConnection() as HttpURLConnection
+            val conn = URL(if (blaze) BLAZE_URL else API_URL).openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 10_000
@@ -156,8 +174,8 @@ object MascotAi {
                 if (code == 400 && attempt == 0) continue
                 throw ApiError(
                     when (code) {
-                        401 -> "Ключ DeepSeek не подошёл. Проверь его в настройках аватара."
-                        402 -> "На счёте DeepSeek закончились деньги."
+                        401 -> "Ключ $service не подошёл. Проверь его в настройках аватара."
+                        402 -> "На счёте $service не хватает денег."
                         429 -> "Слишком много вопросов сразу. Попробуй чуть позже."
                         else -> "Не получилось спросить (код $code)."
                     }
@@ -233,13 +251,24 @@ fun AskDialog(onAsk: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 fun MascotAiSettings() {
     val ctx = LocalContext.current
+    var blaze by remember { mutableStateOf(MascotAi.useBlaze(ctx)) }
     var key by remember { mutableStateOf(MascotAi.key(ctx)) }
+    var model by remember { mutableStateOf(MascotAi.blazeModel(ctx)) }
+    val service = if (blaze) "BlazeAPI" else "DeepSeek"
     var speak by remember { mutableStateOf(MascotAi.speakAnswers(ctx)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Вопросы аватару (DeepSeek)", fontWeight = FontWeight.SemiBold)
+        Text("Вопросы аватару ($service)", fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Через BlazeAPI", Modifier.weight(1f))
+            Switch(checked = blaze, onCheckedChange = {
+                blaze = it
+                MascotAi.setUseBlaze(ctx, it)
+                key = MascotAi.key(ctx)
+            })
+        }
         Text(
-            "Зажми аватара и скажи вопрос вслух. Вопрос уходит в DeepSeek через интернет, " +
-                "ключ хранится только на этом телефоне. Ключ создаётся в личном кабинете DeepSeek.",
+            "Зажми аватара и скажи вопрос вслух. Вопрос и расписание уходят в $service через интернет, " +
+                "ключ хранится только на этом телефоне. Ключ создаётся в личном кабинете $service.",
             fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f)
         )
         OutlinedTextField(
@@ -248,11 +277,23 @@ fun MascotAiSettings() {
                 key = it
                 MascotAi.setKey(ctx, it)
             },
-            label = { Text("Ключ DeepSeek") },
+            label = { Text("Ключ $service") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth()
         )
+        if (blaze) {
+            OutlinedTextField(
+                value = model,
+                onValueChange = {
+                    model = it
+                    MascotAi.setBlazeModel(ctx, it)
+                },
+                label = { Text("ID модели из каталога") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Читать ответ вслух", Modifier.weight(1f))
             Switch(checked = speak, onCheckedChange = {
