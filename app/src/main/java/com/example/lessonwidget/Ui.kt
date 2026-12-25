@@ -877,6 +877,23 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
 
 // ───────────────────────── Настройки ─────────────────────────
 
+/** Раздел настроек: заголовок, по нажатию раскрываются карточки. */
+@Composable
+private fun SettingsSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    GlassCard {
+        Row(Modifier.fillMaxWidth().clickable { onToggle() }, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f).padding(vertical = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (expanded) "▲" else "▼")
+        }
+    }
+    if (expanded) content()
+}
+
 @Composable
 fun SettingsScreen(
     store: ScheduleStore,
@@ -900,6 +917,7 @@ fun SettingsScreen(
 ) {
     val ctx = LocalContext.current
     var confirmReset by remember { mutableStateOf(false) }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -931,124 +949,135 @@ fun SettingsScreen(
 
         CabinetCard(onLogout)
 
-        GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Оформление", fontWeight = FontWeight.SemiBold)
-                Text("Фон: ${BG_THEMES[bg].name}", color = Color.White.copy(alpha = 0.7f))
-                BG_THEMES.withIndex().chunked(4).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { (i, t) ->
-                            val (top, bottom) = if (t.auto) autoBg(accent) else t.top to t.bottom
-                            Box(
-                                Modifier.size(44.dp).clip(CircleShape)
-                                    .background(Brush.verticalGradient(listOf(top, bottom)))
-                                    .then(
-                                        if (i == bg) Modifier.border(3.dp, Color.White, CircleShape)
-                                        else Modifier.border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
-                                    )
-                                    .clickable { onBg(i) }
-                            )
+        SettingsSection("🎨 Оформление", open == "🎨 Оформление", { open = if (open == "🎨 Оформление") "" else "🎨 Оформление" }) {
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Оформление", fontWeight = FontWeight.SemiBold)
+                    Text("Фон: ${BG_THEMES[bg].name}", color = Color.White.copy(alpha = 0.7f))
+                    BG_THEMES.withIndex().chunked(4).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { (i, t) ->
+                                val (top, bottom) = if (t.auto) autoBg(accent) else t.top to t.bottom
+                                Box(
+                                    Modifier.size(44.dp).clip(CircleShape)
+                                        .background(Brush.verticalGradient(listOf(top, bottom)))
+                                        .then(
+                                            if (i == bg) Modifier.border(3.dp, Color.White, CircleShape)
+                                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                        )
+                                        .clickable { onBg(i) }
+                                )
+                            }
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Падающий снег на фоне", Modifier.weight(1f))
-                    Switch(checked = snow, onCheckedChange = onSnow)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Сугробы на карточках", Modifier.weight(1f))
-                    Switch(checked = drifts, onCheckedChange = onDrifts)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Приветствие при запуске", Modifier.weight(1f))
-                    Switch(checked = greeting, onCheckedChange = onGreeting)
-                }
-            }
-        }
-
-        GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Жидкое стекло", fontWeight = FontWeight.SemiBold)
-                        Text("Выключено — обычный плотный фон и обычная нижняя панель. Стекло подстраивается под цвет фона, вкладки становятся плавающей стеклянной панелью",
-                            fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Падающий снег на фоне", Modifier.weight(1f))
+                        Switch(checked = snow, onCheckedChange = onSnow)
                     }
-                    Switch(checked = liquid, onCheckedChange = onLiquid)
-                }
-                Text("Прозрачность стекла: ${(glassUi * 100).toInt()}%")
-                Slider(value = glassUi, onValueChange = onGlassUi, valueRange = 0.1f..0.6f)
-            }
-        }
-
-        GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Размер текста в приложении: ${(appText * 100).toInt()}%", fontWeight = FontWeight.SemiBold)
-                Slider(value = appText, onValueChange = onAppText, valueRange = 0.8f..1.3f)
-            }
-        }
-
-        GlassCard { ScheduleExtrasCard() }
-
-        GlassCard { RemindersCard() }
-
-        GlassCard { LiveCard() }
-
-        GlassCard { MascotCard() }
-
-        GlassCard { GamesCard() }
-
-        GlassCard { QuietCard() }
-
-        GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Расписание", fontWeight = FontWeight.SemiBold)
-                Button(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Заполнить расписанием 6М")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Сугробы на карточках", Modifier.weight(1f))
+                        Switch(checked = drifts, onCheckedChange = onDrifts)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Приветствие при запуске", Modifier.weight(1f))
+                        Switch(checked = greeting, onCheckedChange = onGreeting)
+                    }
                 }
             }
-        }
 
-        GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Резервная копия", fontWeight = FontWeight.SemiBold)
-                Text("Сохрани расписание и оформление в JSON-файл или загрузи его обратно.",
-                    color = Color.White.copy(alpha = 0.7f))
-                Button(onClick = { exportLauncher.launch("lessonwidget-backup.json") },
-                    modifier = Modifier.fillMaxWidth()) { Text("Экспорт") }
-                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json")) },
-                    modifier = Modifier.fillMaxWidth()) { Text("Импорт") }
-            }
-        }
-
-        GlassCard {
-            val version = remember {
-                try {
-                    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
-                } catch (e: Exception) {
-                    "?"
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Lesson Widget $version", fontWeight = FontWeight.SemiBold)
-                Text("Новые версии выкладываются на странице релизов GitHub. Нажми, скачай файл и установи.",
-                    fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-                OutlinedButton(
-                    onClick = {
-                        try {
-                            ctx.startActivity(
-                                Intent(Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/gosudarevklim1999-png/lesson-widget/releases/latest"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        } catch (e: Exception) {
-                            Toast.makeText(ctx, "Не удалось открыть браузер", Toast.LENGTH_LONG).show()
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Жидкое стекло", fontWeight = FontWeight.SemiBold)
+                            Text("Выключено — обычный плотный фон и обычная нижняя панель. Стекло подстраивается под цвет фона, вкладки становятся плавающей стеклянной панелью",
+                                fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Скачать новую версию") }
+                        Switch(checked = liquid, onCheckedChange = onLiquid)
+                    }
+                    Text("Прозрачность стекла: ${(glassUi * 100).toInt()}%")
+                    Slider(value = glassUi, onValueChange = onGlassUi, valueRange = 0.1f..0.6f)
+                }
+            }
+
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Размер текста в приложении: ${(appText * 100).toInt()}%", fontWeight = FontWeight.SemiBold)
+                    Slider(value = appText, onValueChange = onAppText, valueRange = 0.8f..1.3f)
+                }
             }
         }
+
+        SettingsSection("📅 Расписание", open == "📅 Расписание", { open = if (open == "📅 Расписание") "" else "📅 Расписание" }) {
+            GlassCard { ScheduleExtrasCard() }
+
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Расписание", fontWeight = FontWeight.SemiBold)
+                    Button(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Заполнить расписанием 6М")
+                    }
+                }
+            }
+        }
+
+        SettingsSection("🔔 Напоминания и тишина", open == "🔔 Напоминания и тишина", { open = if (open == "🔔 Напоминания и тишина") "" else "🔔 Напоминания и тишина" }) {
+            GlassCard { RemindersCard() }
+
+            GlassCard { LiveCard() }
+
+            GlassCard { QuietCard() }
+        }
+
+        SettingsSection("☃️ Аватар, комната и игры", open == "☃️ Аватар, комната и игры", { open = if (open == "☃️ Аватар, комната и игры") "" else "☃️ Аватар, комната и игры" }) {
+            GlassCard { MascotCard() }
+
+            GlassCard { GamesCard() }
+        }
+
+        SettingsSection("💾 Копия и обновление", open == "💾 Копия и обновление", { open = if (open == "💾 Копия и обновление") "" else "💾 Копия и обновление" }) {
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Резервная копия", fontWeight = FontWeight.SemiBold)
+                    Text("Сохрани расписание и оформление в JSON-файл или загрузи его обратно.",
+                        color = Color.White.copy(alpha = 0.7f))
+                    Button(onClick = { exportLauncher.launch("lessonwidget-backup.json") },
+                        modifier = Modifier.fillMaxWidth()) { Text("Экспорт") }
+                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        modifier = Modifier.fillMaxWidth()) { Text("Импорт") }
+                }
+            }
+
+            GlassCard {
+                val version = remember {
+                    try {
+                        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+                    } catch (e: Exception) {
+                        "?"
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Lesson Widget $version", fontWeight = FontWeight.SemiBold)
+                    Text("Новые версии выкладываются на странице релизов GitHub. Нажми, скачай файл и установи.",
+                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                ctx.startActivity(
+                                    Intent(Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/gosudarevklim1999-png/lesson-widget/releases/latest"))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (e: Exception) {
+                                Toast.makeText(ctx, "Не удалось открыть браузер", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Скачать новую версию") }
+                }
+            }
+        }
+
         DevModeEntry()
         Spacer(Modifier.height(80.dp))
     }
