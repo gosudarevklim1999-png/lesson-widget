@@ -67,6 +67,12 @@ object MascotAi {
 
     private val main = Handler(Looper.getMainLooper())
     private val history = ArrayList<Pair<String, String>>()
+    private var seq = 0
+
+    /** Забыть вопрос, на который ещё нет ответа: опоздавший ответ не покажется. */
+    fun cancel() {
+        seq++
+    }
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -126,6 +132,7 @@ object MascotAi {
         val past = history.takeLast(6).toList()
         val blaze = useBlaze(ctx)
         val model = if (blaze) blazeModel(ctx) else MODEL
+        val mine = ++seq
         Thread {
             val result: Result<String> = try {
                 Result.success(request(apiKey, system, past, question, blaze, model))
@@ -137,6 +144,7 @@ object MascotAi {
                 Result.failure(ApiError("Не получилось ответить. Попробуй ещё раз."))
             }
             main.post {
+                if (mine != seq) return@post
                 result.onSuccess { answer ->
                     history.add("user" to question)
                     history.add("assistant" to answer)

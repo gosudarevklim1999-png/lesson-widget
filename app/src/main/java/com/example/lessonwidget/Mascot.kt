@@ -257,7 +257,15 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     var listening by remember { mutableStateOf(false) }
     var showInput by remember { mutableStateOf(false) }
     var topic by remember { mutableStateOf<Topic?>(null) }
-    LaunchedEffect(bubble) { if (bubble == null) topic = null }
+    LaunchedEffect(bubble) {
+        if (bubble == null) {
+            topic = null
+            if (thinking) {
+                MascotAi.cancel()
+                thinking = false
+            }
+        }
+    }
     val speaker = remember { Speaker(ctx) }
     DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
 
@@ -285,6 +293,9 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     }
     val startVoice: () -> Unit = {
         speaker.stop()
+        MascotAi.cancel()
+        thinking = false
+        topic = null
         jumpT = 0f
         bubbleHint = false
         if (!MascotAi.hasKey(ctx)) {
@@ -516,7 +527,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                     detectDragGestures(
                         onDragStart = {
                             dragging = true
-                            bubble = null
+                            if (!thinking) bubble = null
                         },
                         onDragEnd = { dragging = false },
                         onDragCancel = { dragging = false }
@@ -532,6 +543,8 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                 drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, outfit, baseline)
                 val petAge = tSec - petStart
                 if (petAge in 0f..2.5f) drawHearts(petAge)
+                val costume = topic
+                if (costume != null && bubble != null) drawCostume(costume, id)
             }
         }
 
