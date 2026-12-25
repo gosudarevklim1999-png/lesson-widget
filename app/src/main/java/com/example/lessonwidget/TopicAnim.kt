@@ -94,7 +94,7 @@ internal fun DrawScope.drawCostume(topic: Topic, id: String) {
         "cat", "fox", "penguin" -> { top = 18f; w = 38f; eye = if (id == "penguin") 36f else 38f; neck = 50f }
         else -> { top = 15f; w = 28f; eye = 27f; neck = 51f }
     }
-    fun shape(color: Color, vararg pts: Offset) {
+    fun shape(color: Color, pts: List<Offset>) {
         val path = Path().apply {
             moveTo(pts[0].x, pts[0].y)
             for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
@@ -114,8 +114,8 @@ internal fun DrawScope.drawCostume(topic: Topic, id: String) {
             }
             Topic.MATH -> {
                 drawRect(dark, Offset(50f - w * 0.3f, top - 2f), Size(w * 0.6f, 8f))
-                shape(dark, Offset(50f - w * 0.65f, top - 3f), Offset(50f, top - 11f),
-                    Offset(50f + w * 0.65f, top - 3f), Offset(50f, top + 4f))
+                shape(dark, listOf(Offset(50f - w * 0.65f, top - 3f), Offset(50f, top - 11f),
+                    Offset(50f + w * 0.65f, top - 3f), Offset(50f, top + 4f)))
                 drawLine(Color(0xFFFFD54F), Offset(50f, top - 3f), Offset(50f + w * 0.55f, top + 10f), 1.6f)
             }
             Topic.SPORT -> {
@@ -132,8 +132,8 @@ internal fun DrawScope.drawCostume(topic: Topic, id: String) {
                 }
             }
             Topic.FUN -> {
-                shape(Color(0xFF9B5DE5), Offset(50f - w * 0.3f, top + 3f), Offset(50f, top - 15f),
-                    Offset(50f + w * 0.3f, top + 3f))
+                shape(Color(0xFF9B5DE5), listOf(Offset(50f - w * 0.3f, top + 3f), Offset(50f, top - 15f),
+                    Offset(50f + w * 0.3f, top + 3f)))
                 drawCircle(Color(0xFFFFD54F), 3.5f, Offset(50f, top - 15f))
             }
             Topic.ANIMALS -> {
@@ -142,15 +142,15 @@ internal fun DrawScope.drawCostume(topic: Topic, id: String) {
             }
             Topic.BOOKS -> {
                 val y = neck + 18f
-                shape(Color.White, Offset(28f, y), Offset(50f, y + 5f), Offset(50f, y + 22f), Offset(28f, y + 17f))
-                shape(Color(0xFFF1F1F1), Offset(72f, y), Offset(50f, y + 5f), Offset(50f, y + 22f), Offset(72f, y + 17f))
+                shape(Color.White, listOf(Offset(28f, y), Offset(50f, y + 5f), Offset(50f, y + 22f), Offset(28f, y + 17f)))
+                shape(Color(0xFFF1F1F1), listOf(Offset(72f, y), Offset(50f, y + 5f), Offset(50f, y + 22f), Offset(72f, y + 17f)))
                 drawLine(Color(0xFF3D7EDB), Offset(50f, y + 5f), Offset(50f, y + 22f), 2f)
             }
             Topic.CARE -> {
                 val y = neck + 14f
                 drawCircle(red, 6f, Offset(45f, y))
                 drawCircle(red, 6f, Offset(55f, y))
-                shape(red, Offset(39.5f, y + 2.5f), Offset(60.5f, y + 2.5f), Offset(50f, y + 15f))
+                shape(red, listOf(Offset(39.5f, y + 2.5f), Offset(60.5f, y + 2.5f), Offset(50f, y + 15f)))
             }
         }
     }
