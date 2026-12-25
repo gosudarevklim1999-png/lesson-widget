@@ -110,6 +110,7 @@ fun RoomDialog(onClose: () -> Unit) {
     val wall = remember(version) { Coins.wall(ctx) }
     val hidden = remember(version) { Coins.hidden(ctx) }
     val shown = owned - hidden
+    val warmth = Pet.warmth(coins, owned)
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -147,11 +148,13 @@ fun RoomDialog(onClose: () -> Unit) {
                             drawRect(Color(0xFF8D4A2F), Offset(w * 0.1f, h * 0.7f), Size(w * 0.09f, h * 0.14f))
                             drawCircle(Color(0xFF3E9B4F), h * 0.11f, Offset(w * 0.145f, h * 0.62f))
                         }
+                        drawPet(Pet.stage(warmth), w * 0.73f, h * 0.93f)
                     }
                     Canvas(Modifier.size(100.dp, 120.dp)) {
                         drawMascot(MascotPrefs.id, 0f, false, 1f, true, "happy", MascotPrefs.outfit())
                     }
                 }
+                Text(Pet.status(warmth))
                 Text("За 5: 10 монет, за 4: 5, за ДЗ и собранный рюкзак: по 3.")
                 Coins.items.forEach { item ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
