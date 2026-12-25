@@ -209,7 +209,10 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
     private var pending: String? = null
 
     override fun onInit(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return
+        if (status != TextToSpeech.SUCCESS) {
+            pending = null
+            return
+        }
         val t = tts ?: return
         val r = t.setLanguage(Locale("ru", "RU"))
         ready = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
@@ -252,7 +255,10 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
         emptyList()
     }
 
+    fun isSpeaking(): Boolean = pending != null || tts?.isSpeaking == true
+
     fun stop() {
+        pending = null
         tts?.stop()
     }
 

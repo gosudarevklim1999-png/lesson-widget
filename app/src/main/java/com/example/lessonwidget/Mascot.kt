@@ -454,7 +454,12 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
         LaunchedEffect(bubble, thinking, listening) {
             val text = bubble
             if (text != null && !thinking && !listening) {
-                delay(if (bubbleHint) 5000L else maxOf(7000L, text.length * 70L))
+                delay(if (bubbleHint) 5000L else maxOf(10_000L, text.length * 120L))
+                // не прятать, пока голос ещё говорит
+                if (speaker.isSpeaking()) {
+                    while (speaker.isSpeaking()) delay(500)
+                    delay(3000)
+                }
                 bubble = null
             }
         }
