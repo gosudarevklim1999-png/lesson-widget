@@ -45,6 +45,10 @@ fun FocusDialog(onClose: () -> Unit) {
     var since by remember { mutableStateOf(0L) }      // 0 — пауза
     var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
     var note by remember { mutableStateOf("") }
+    remember {
+        MascotPrefs.load(ctx)
+        Wear.load(ctx)
+    }
 
     val worked = saved + if (since > 0L) now - since else 0L
     val progress = if (total > 0L) (worked.toFloat() / total).coerceIn(0f, 1f) else 0f
@@ -103,9 +107,7 @@ fun FocusDialog(onClose: () -> Unit) {
         ) {
             Text("Фокус-таймер", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Canvas(Modifier.fillMaxWidth().height(260.dp)) { drawHouse(progress) }
-            Canvas(Modifier.size(100.dp, 120.dp)) {
-                drawMascot(MascotPrefs.id, 0f, false, 1f, true, "happy", MascotPrefs.outfit())
-            }
+            BuilderHero(active = running && since > 0L, showPile = true)
             if (total == 0L) {
                 Text("Сколько будем делать уроки?", color = Color.White)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

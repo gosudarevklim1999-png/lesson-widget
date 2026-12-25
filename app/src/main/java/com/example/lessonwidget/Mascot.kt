@@ -1149,7 +1149,7 @@ private fun DrawScope.drawSnowman(
                 drawArc(wool, 180f, 180f, true, Offset(35f, 6f), Size(30f, 26f))
                 drawRoundRect(Color(0xFF9CC3F5), Offset(34f, 17f), Size(32f, 6f), CornerRadius(3f))
                 drawCircle(Color.White, 4f, Offset(50f, 5f))
-            } else {
+            } else if (!HeadGear.hidden) {
                 drawRoundRect(dark, Offset(34f, 15f), Size(32f, 5f), CornerRadius(2.5f))
                 drawRoundRect(dark, Offset(40f, 2f), Size(20f, 14f), CornerRadius(2f))
                 drawRect(red, Offset(40f, 11f), Size(20f, 3f))

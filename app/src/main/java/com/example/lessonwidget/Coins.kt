@@ -118,6 +118,7 @@ fun RoomDialog(onClose: () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     remember {
         MascotPrefs.load(ctx)
+        Wear.load(ctx)
         Coins.syncGrades(ctx)
     }
     val coins = remember(version) { Coins.balance(ctx) }
@@ -176,9 +177,7 @@ fun RoomDialog(onClose: () -> Unit) {
                         }
                         drawPet(Pet.stage(warmth), w * 0.73f, h * 0.93f)
                     }
-                    Canvas(Modifier.size(100.dp, 120.dp)) {
-                        drawDressed(MascotPrefs.id, MascotPrefs.outfit(), "crown" in shown, "tie" in shown)
-                    }
+                    BuilderHero(active = true, showPile = false)
                 }
                 Text(Pet.status(warmth))
                 if (Pet.stage(warmth) >= 2) {

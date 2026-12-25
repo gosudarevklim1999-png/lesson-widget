@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.lessonwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 44
-        versionName = "3.16"
+        versionCode = 45
+        versionName = "3.17"
     }
 
     signingConfigs {
