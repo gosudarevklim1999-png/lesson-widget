@@ -127,6 +127,12 @@ object MascotAi {
         ctx: Context, question: String, lessons: List<Lesson>, hero: String,
         onDone: (Result<String>) -> Unit
     ) {
+        val quick = calc(question)
+        if (quick != null) {
+            val number = ++seq
+            main.post { if (number == seq) onDone(Result.success(quick)) }
+            return
+        }
         val apiKey = key(ctx)
         val system = systemPrompt(hero, lessons)
         val past = history.takeLast(6).toList()
@@ -138,6 +144,8 @@ object MascotAi {
                 Result.success(request(apiKey, system, past, question, blaze, model))
             } catch (e: ApiError) {
                 Result.failure(e)
+            } catch (e: java.net.SocketTimeoutException) {
+                Result.failure(ApiError("Сервис слишком долго думает. Спроси ещё раз."))
             } catch (e: IOException) {
                 Result.failure(ApiError("Нет связи с интернетом. Попробуй ещё раз."))
             } catch (e: Exception) {
@@ -153,6 +161,34 @@ object MascotAi {
                 onDone(result)
             }
         }.start()
+    }
+
+    /** Простые примеры вида «сколько будет 2 + 2» считаются на телефоне, мгновенно. */
+    private fun calc(question: String): String? {
+        val text = question.lowercase()
+            .replace(Regex("сколько будет|сколько|чему равно|в математике|равно|[?=]"), " ")
+            .replace("плюс", "+").replace("минус", "-")
+            .replace(Regex("(раз)?делить на|поделить на"), "/")
+            .replace(Regex("умножить на"), "*")
+            .replace(',', '.')
+            .trim().trimEnd('.')
+        val m = Regex("""(\d{1,9}(?:\.\d{1,6})?)\s*([-+*/×хx:÷−–])\s*(\d{1,9}(?:\.\d{1,6})?)""")
+            .matchEntire(text) ?: return null
+        val a = m.groupValues[1].toBigDecimal()
+        val b = m.groupValues[3].toBigDecimal()
+        val op = m.groupValues[2]
+        val result = when (op) {
+            "+" -> a + b
+            "-", "−", "–" -> a - b
+            "*", "×", "х", "x" -> a * b
+            else -> {
+                if (b.signum() == 0) return "На ноль делить нельзя."
+                a.divide(b, java.math.MathContext(8))
+            }
+        }
+        val shown = result.stripTrailingZeros().toPlainString().replace('.', ',')
+        val exact = op !in listOf("/", ":", "÷") || result.multiply(b).compareTo(a) == 0
+        return if (exact) "Будет $shown." else "Примерно $shown."
     }
 
     private fun request(
@@ -179,7 +215,7 @@ object MascotAi {
             try {
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 10_000
-                conn.readTimeout = 40_000
+                conn.readTimeout = 90_000
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.setRequestProperty("Authorization", "Bearer $apiKey")
@@ -197,6 +233,7 @@ object MascotAi {
                 throw ApiError(
                     when (code) {
                         401 -> "Ключ $service не подошёл. Проверь его в настройках аватара."
+                        403 -> "$service не разрешает эту модель для твоего ключа."
                         402 -> "На счёте $service не хватает денег."
                         429 -> "Слишком много вопросов сразу. Попробуй чуть позже."
                         else -> "Не получилось спросить (код $code)."
