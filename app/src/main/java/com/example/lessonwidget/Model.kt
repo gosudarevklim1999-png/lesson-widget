@@ -1,5 +1,6 @@
 package com.example.lessonwidget
 
+import java.time.LocalDate
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -39,6 +40,9 @@ fun lessonTime(l: Lesson): String =
     "${fmt(l.startMin)} — ${fmt(l.endMin)}" + if (l.room.isNotBlank()) " · каб. ${l.room}" else ""
 
 /** Хранилище: расписание и настройки в SharedPreferences. */
+/** Кружок или секция после школы. */
+data class Club(val id: Long, val name: String, val day: Int, val start: Int, val end: Int, val room: String)
+
 class ScheduleStore(context: Context) {
     private val prefsName = AccountManager.activePrefs(context)
     private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
@@ -63,14 +67,28 @@ class ScheduleStore(context: Context) {
         ensureSubjectColors(loadLessons())
     }
 
+    /** 0 — общие настройки виджета; иначе номер виджета (appWidgetId) со своими настройками. */
+    var widgetScope: Int = 0
+
+    private fun wk(key: String) = if (widgetScope == 0) key else "${key}__$widgetScope"
+
+    fun hasWidgetOverrides(id: Int): Boolean = prefs.all.keys.any { it.endsWith("__$id") }
+
+    /** Убрать личные настройки виджета: он снова живёт по общим. */
+    fun clearWidgetOverrides(id: Int) {
+        val e = prefs.edit()
+        prefs.all.keys.filter { it.endsWith("__$id") }.forEach { e.remove(it) }
+        e.apply()
+    }
+
     var widgetColor: Int
         get() = prefs.getInt("color", 0xFFD49A35.toInt())
         set(v) = prefs.edit().putInt("color", v).apply()
 
     /** Непрозрачность фона виджета, 30..100 (%). */
     var glass: Int
-        get() = prefs.getInt("glass", 85)
-        set(v) = prefs.edit().putInt("glass", v.coerceIn(30, 100)).apply()
+        get() = prefs.getInt(wk("glass"), prefs.getInt("glass", 85))
+        set(v) = prefs.edit().putInt(wk("glass"), v.coerceIn(30, 100)).apply()
 
     /** Номер темы фона приложения. */
     var bgTheme: Int
@@ -153,48 +171,58 @@ class ScheduleStore(context: Context) {
     // ── Настройки виджета ──
     /** 0 Стекло, 1 Обычный, 2 Неон, 3 Чёрный, 4 Пастель, 5 Космос, 6 Фото */
     var wStyle: Int
-        get() = prefs.getInt("w_style", 0)
-        set(v) = prefs.edit().putInt("w_style", v).apply()
+        get() = prefs.getInt(wk("w_style"), prefs.getInt("w_style", 0))
+        set(v) = prefs.edit().putInt(wk("w_style"), v).apply()
 
     /** Вид виджета: 0 «Карточки» (как в школьном приложении), 1 «Классика». */
     var wLayout: Int
-        get() = prefs.getInt("w_layout", 0)
-        set(v) = prefs.edit().putInt("w_layout", v).apply()
+        get() = prefs.getInt(wk("w_layout"), prefs.getInt("w_layout", 0))
+        set(v) = prefs.edit().putInt(wk("w_layout"), v).apply()
 
     /** Закругление углов виджета, dp. */
     var wCorner: Int
-        get() = prefs.getInt("w_corner", 22)
-        set(v) = prefs.edit().putInt("w_corner", v.coerceIn(0, 40)).apply()
+        get() = prefs.getInt(wk("w_corner"), prefs.getInt("w_corner", 22))
+        set(v) = prefs.edit().putInt(wk("w_corner"), v.coerceIn(0, 40)).apply()
 
     /** Размер текста виджета, %. */
     var wTextScale: Int
-        get() = prefs.getInt("w_text", 100)
-        set(v) = prefs.edit().putInt("w_text", v.coerceIn(70, 150)).apply()
+        get() = prefs.getInt(wk("w_text"), prefs.getInt("w_text", 100))
+        set(v) = prefs.edit().putInt(wk("w_text"), v.coerceIn(70, 150)).apply()
 
     /** Где блок «Дальше»: 0 справа, 1 снизу, 2 скрыть. */
     var wNextPos: Int
-        get() = prefs.getInt("w_next_pos", 0)
-        set(v) = prefs.edit().putInt("w_next_pos", v).apply()
+        get() = prefs.getInt(wk("w_next_pos"), prefs.getInt("w_next_pos", 0))
+        set(v) = prefs.edit().putInt(wk("w_next_pos"), v).apply()
 
     var wShowRoom: Boolean
-        get() = prefs.getBoolean("w_room", true)
-        set(v) = prefs.edit().putBoolean("w_room", v).apply()
+        get() = prefs.getBoolean(wk("w_room"), prefs.getBoolean("w_room", true))
+        set(v) = prefs.edit().putBoolean(wk("w_room"), v).apply()
 
     var wShowCountdown: Boolean
-        get() = prefs.getBoolean("w_countdown", true)
-        set(v) = prefs.edit().putBoolean("w_countdown", v).apply()
+        get() = prefs.getBoolean(wk("w_countdown"), prefs.getBoolean("w_countdown", true))
+        set(v) = prefs.edit().putBoolean(wk("w_countdown"), v).apply()
 
     var wShowNext: Boolean
-        get() = prefs.getBoolean("w_next", true)
-        set(v) = prefs.edit().putBoolean("w_next", v).apply()
+        get() = prefs.getBoolean(wk("w_next"), prefs.getBoolean("w_next", true))
+        set(v) = prefs.edit().putBoolean(wk("w_next"), v).apply()
 
     var wShowEmoji: Boolean
-        get() = prefs.getBoolean("w_emoji", true)
-        set(v) = prefs.edit().putBoolean("w_emoji", v).apply()
+        get() = prefs.getBoolean(wk("w_emoji"), prefs.getBoolean("w_emoji", true))
+        set(v) = prefs.edit().putBoolean(wk("w_emoji"), v).apply()
 
     var wShowFlakes: Boolean
-        get() = prefs.getBoolean("w_flakes", true)
-        set(v) = prefs.edit().putBoolean("w_flakes", v).apply()
+        get() = prefs.getBoolean(wk("w_flakes"), prefs.getBoolean("w_flakes", true))
+        set(v) = prefs.edit().putBoolean(wk("w_flakes"), v).apply()
+
+    /** Полоска прогресса текущего урока. */
+    var wShowProgress: Boolean
+        get() = prefs.getBoolean(wk("w_progress"), prefs.getBoolean("w_progress", true))
+        set(v) = prefs.edit().putBoolean(wk("w_progress"), v).apply()
+
+    /** Аватар-помощник в углу виджета. */
+    var wShowMascot: Boolean
+        get() = prefs.getBoolean(wk("w_mascot"), prefs.getBoolean("w_mascot", true))
+        set(v) = prefs.edit().putBoolean(wk("w_mascot"), v).apply()
 
     /** Размер текста в приложении, %. */
     var appText: Int
@@ -420,6 +448,153 @@ class ScheduleStore(context: Context) {
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    // ───── Замены на один день, каникулы, пометки «что взять» ─────
+
+    /** Замены: дата (гггг-мм-дд) → полный список уроков этого дня. */
+    fun loadOverrides(): Map<String, List<Lesson>> {
+        val raw = prefs.getString("overrides", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            val result = LinkedHashMap<String, List<Lesson>>()
+            o.keys().forEach { date ->
+                val arr = o.getJSONArray(date)
+                result[date] = (0 until arr.length()).map {
+                    val l = arr.getJSONObject(it)
+                    Lesson(l.getLong("id"), l.getInt("day"), l.getString("subject"),
+                        l.getInt("start"), l.getInt("end"), l.optString("room", ""))
+                }
+            }
+            result
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveOverrides(map: Map<String, List<Lesson>>) {
+        val o = JSONObject()
+        map.forEach { (date, list) ->
+            val arr = JSONArray()
+            list.forEach {
+                arr.put(JSONObject()
+                    .put("id", it.id).put("day", it.day).put("subject", it.subject)
+                    .put("start", it.startMin).put("end", it.endMin).put("room", it.room))
+            }
+            o.put(date, arr)
+        }
+        prefs.edit().putString("overrides", o.toString()).apply()
+    }
+
+    /** Каникулы: пары «первый день, последний день» в формате гггг-мм-дд. */
+    fun loadVacations(): List<Pair<String, String>> {
+        val raw = prefs.getString("vacations", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Pair(o.getString("from"), o.getString("to"))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveVacations(list: List<Pair<String, String>>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("from", it.first).put("to", it.second)) }
+        prefs.edit().putString("vacations", arr.toString()).apply()
+    }
+
+    fun isVacation(date: LocalDate): Boolean = loadVacations().any {
+        try {
+            !date.isBefore(LocalDate.parse(it.first)) && !date.isAfter(LocalDate.parse(it.second))
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Пометки к предметам: «Физкультура» → «форма». */
+    fun loadNotes(): Map<String, String> {
+        val raw = prefs.getString("subject_notes", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            val result = LinkedHashMap<String, String>()
+            o.keys().forEach { result[it] = o.getString(it) }
+            result
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveNotes(map: Map<String, String>) {
+        val o = JSONObject()
+        map.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("subject_notes", o.toString()).apply()
+    }
+
+    // ───── Кружки и секции ─────
+
+    fun loadClubs(): List<Club> {
+        val raw = prefs.getString("clubs", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Club(o.getLong("id"), o.getString("name"), o.getInt("day"), o.getInt("start"), o.getInt("end"), o.optString("room", ""))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveClubs(list: List<Club>) {
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(JSONObject().put("id", it.id).put("name", it.name).put("day", it.day)
+                .put("start", it.start).put("end", it.end).put("room", it.room))
+        }
+        prefs.edit().putString("clubs", arr.toString()).apply()
+    }
+
+    /** Кружки как уроки (с отрицательным id, чтобы отличать от школьных). */
+    fun clubLessons(dow: Int): List<Lesson> = loadClubs().filter { it.day == dow }
+        .map { Lesson(-it.id, it.day, it.name, it.start, it.end, it.room) }
+
+    /** Уроки на конкретную дату с учётом каникул и замен. */
+    fun lessonsOn(date: LocalDate): List<Lesson> {
+        if (isVacation(date)) return emptyList()
+        val dow = date.dayOfWeek.value
+        val school = loadOverrides()[date.toString()] ?: loadLessons().filter { it.day == dow }
+        return school + clubLessons(dow)
+    }
+
+    /**
+     * Расписание на ближайшие 7 дней, начиная с сегодняшнего, в привычном виде «по дням недели».
+     * Подходит всему, что считает по дням недели (виджеты, тихий режим): замены и каникулы уже учтены.
+     */
+    fun loadLessonsEffective(from: LocalDate = LocalDate.now(), includeClubs: Boolean = true): List<Lesson> {
+        val base = loadLessons()
+        val overrides = loadOverrides()
+        val vacations = loadVacations()
+        val out = ArrayList<Lesson>()
+        for (off in 0..6) {
+            val date = from.plusDays(off.toLong())
+            val vacation = vacations.any {
+                try {
+                    !date.isBefore(LocalDate.parse(it.first)) && !date.isAfter(LocalDate.parse(it.second))
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            when {
+                vacation -> {}
+                overrides[date.toString()] != null -> out.addAll(overrides[date.toString()]!!)
+                else -> out.addAll(base.filter { it.day == date.dayOfWeek.value })
+            }
+            if (!vacation && includeClubs) out.addAll(clubLessons(date.dayOfWeek.value))
+        }
+        return out
     }
 
     fun saveLessons(list: List<Lesson>) {

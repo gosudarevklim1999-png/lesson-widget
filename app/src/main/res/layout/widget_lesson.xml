@@ -81,6 +81,15 @@
                     android:ellipsize="end"
                     android:maxLines="1" />
 
+                <ImageView
+                    android:id="@+id/iv_progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="4dp"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/tv_then"
                     android:layout_width="match_parent"
@@ -171,4 +180,15 @@
                 android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/iv_mascot"
+        android:layout_width="36dp"
+        android:layout_height="43dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="4dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
 </FrameLayout>

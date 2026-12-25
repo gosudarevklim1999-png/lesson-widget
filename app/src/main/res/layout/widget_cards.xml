@@ -98,6 +98,15 @@
                 android:maxLines="1"
                 android:textStyle="bold" />
 
+            <ImageView
+                android:id="@+id/iv_progress"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="4dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:visibility="gone" />
+
             <FrameLayout
                 android:id="@+id/pill"
                 android:layout_width="wrap_content"
@@ -255,4 +264,15 @@
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/iv_mascot"
+        android:layout_width="36dp"
+        android:layout_height="43dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="4dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
 </FrameLayout>
