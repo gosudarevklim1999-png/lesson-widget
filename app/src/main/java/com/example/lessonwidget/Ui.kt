@@ -1,5 +1,6 @@
 package com.example.lessonwidget
 
+import androidx.compose.ui.graphics.nativeCanvas
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -277,6 +278,7 @@ fun GlassCard(modifier: Modifier = Modifier, snowSeed: Int? = null, content: @Co
         modifier
             .fillMaxWidth()
             .then(if (caps) Modifier.snowCap(snowSeed ?: 0) else Modifier)
+            .refraction()
             .glass(RoundedCornerShape(22.dp), LocalGlass.current)
             .padding(14.dp)
     ) { content() }
@@ -453,6 +455,12 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     val bottom by animateColorAsState(target.second, tween(700), label = "bgBottom")
     val glassStyle = GlassStyle(liquid, glassUi, lerp(bottom, Color.White, 0.5f), lerp(top, bottom, 0.5f))
     val dens = LocalDensity.current
+    val wallContext = androidx.compose.ui.platform.LocalContext.current
+    remember { Wallpaper.load(wallContext) }
+    var rootSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val backdrop = remember(rootSize, Wallpaper.id, Wallpaper.version) {
+        Wallpaper.bitmap(wallContext, rootSize.width, rootSize.height)
+    }
     // за стеклом приветствия приложение размыто; когда приветствие уходит, оно плавно проясняется
     var blurOn by remember { mutableStateOf(showGreeting) }
     val blurR by animateDpAsState(if (blurOn) 22.dp else 0.dp, tween(700), label = "blur")
@@ -460,10 +468,12 @@ fun AppRoot(onLogout: () -> Unit = {}) {
 
     CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * appText)) {
         LessonTheme(accentColor) {
-            CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides (drifts && winter)) {
+            CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides (drifts && winter), LocalBackdrop provides backdrop) {
                 Box(
                     Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(top, bottom)))
+                        .onSizeChanged { rootSize = it }
+                        .drawBehind { if (backdrop != null) drawContext.canvas.nativeCanvas.drawBitmap(backdrop, 0f, 0f, null) }
                 ) {
                     if (snow) SeasonOverlay(blurMod)
                     if (snow && drifts && winter) {
@@ -964,6 +974,7 @@ fun SettingsScreen(
         CabinetCard(onLogout)
 
         SettingsSection("🎨 Оформление", open == "🎨 Оформление", { open = if (open == "🎨 Оформление") "" else "🎨 Оформление" }) {
+            GlassCard { WallpaperSettings() }
             GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Оформление", fontWeight = FontWeight.SemiBold)
