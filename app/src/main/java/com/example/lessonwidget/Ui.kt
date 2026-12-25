@@ -162,34 +162,48 @@ data class GlassStyle(val liquid: Boolean, val alpha: Float, val tint: Color, va
 val LocalGlass = compositionLocalOf { GlassStyle(true, 0.28f, Color(0xFFBFD7EA), Color(0xFF12283D)) }
 val LocalSnowCaps = compositionLocalOf { true }
 
-/** Блик сверху и светлая кромка — как у стеклянной плашки. Цвета берутся из tint. */
+/** Блики и преломляющая кромка: свет сверху слева, отсвет снизу справа. */
 internal fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
-    val light = lerp(tint, Color.White, 0.5f)
+    val light = lerp(tint, Color.White, 0.7f)
     return this
         .drawBehind {
+            val r = (size.width * 0.55f).coerceAtLeast(1f)
             drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(light.copy(alpha = 0.30f), Color.Transparent),
-                    startY = 0f,
-                    endY = size.height * 0.5f
-                ),
-                size = Size(size.width, size.height * 0.5f)
+                Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
+                    center = Offset(size.width * 0.12f, 0f), radius = r
+                )
+            )
+            drawRect(
+                Brush.radialGradient(
+                    listOf(light.copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(size.width * 0.95f, size.height), radius = r
+                )
             )
         }
+        // широкая мягкая кромка даёт ощущение толщины стекла
         .border(
-            1.2.dp,
+            5.dp,
+            Brush.linearGradient(
+                listOf(light.copy(alpha = 0.22f), Color.Transparent, light.copy(alpha = 0.16f))
+            ),
+            shape
+        )
+        .border(
+            1.4.dp,
             Brush.linearGradient(
                 listOf(
-                    light.copy(alpha = 0.80f),
-                    tint.copy(alpha = 0.10f),
-                    light.copy(alpha = 0.45f)
+                    Color.White.copy(alpha = 0.95f),
+                    light.copy(alpha = 0.15f),
+                    light.copy(alpha = 0.05f),
+                    Color.White.copy(alpha = 0.70f)
                 )
             ),
             shape
         )
 }
 
-/** Стекло подкрашено под цвет фона. Если жидкое стекло выключено — обычная плотная карточка. */
+/** Жидкое стекло почти прозрачное, фон и снег видны насквозь. Выключено — плотная карточка. */
 fun Modifier.glass(shape: Shape, g: GlassStyle): Modifier {
     val a = g.alpha
     if (!g.liquid) {
@@ -199,13 +213,13 @@ fun Modifier.glass(shape: Shape, g: GlassStyle): Modifier {
     }
     return this
         .clip(shape)
-        .background(g.base.copy(alpha = 0.70f))
+        .background(g.base.copy(alpha = 0.22f))
         .background(
             Brush.linearGradient(
                 listOf(
-                    g.tint.copy(alpha = (a * 1.5f).coerceAtMost(0.85f)),
-                    g.tint.copy(alpha = a * 0.5f),
-                    g.tint.copy(alpha = a * 0.8f)
+                    g.tint.copy(alpha = (a * 0.8f).coerceAtMost(0.6f)),
+                    g.tint.copy(alpha = a * 0.15f),
+                    g.tint.copy(alpha = a * 0.45f)
                 )
             )
         )
