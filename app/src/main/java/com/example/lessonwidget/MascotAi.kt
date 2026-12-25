@@ -4,6 +4,10 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
+import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,6 +80,16 @@ object MascotAi {
     fun speakAnswers(ctx: Context): Boolean = prefs(ctx).getBoolean("speak", false)
     fun setSpeak(ctx: Context, value: Boolean) {
         prefs(ctx).edit().putBoolean("speak", value).apply()
+    }
+
+    fun voiceName(ctx: Context): String = prefs(ctx).getString("voice", "") ?: ""
+    fun rate(ctx: Context): Float = prefs(ctx).getFloat("rate", 1f)
+    fun pitch(ctx: Context): Float = prefs(ctx).getFloat("pitch", 1f)
+    fun setVoiceName(ctx: Context, value: String) {
+        prefs(ctx).edit().putString("voice", value).apply()
+    }
+    fun setTone(ctx: Context, rate: Float, pitch: Float) {
+        prefs(ctx).edit().putFloat("rate", rate).putFloat("pitch", pitch).apply()
     }
 
     private fun systemPrompt(hero: String, lessons: List<Lesson>): String {
@@ -201,7 +215,7 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
         ready = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
         val text = pending
         pending = null
-        if (ready && text != null) t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mascot")
+        if (ready && text != null) say(t, text)
     }
 
     fun speak(text: String) {
@@ -210,8 +224,32 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
             pending = text
             tts = TextToSpeech(ctx.applicationContext, this)
         } else if (ready) {
-            t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mascot")
+            say(t, text)
         }
+    }
+
+    private fun say(t: TextToSpeech, text: String) {
+        val name = MascotAi.voiceName(ctx)
+        russianVoices().firstOrNull { it.name == name }?.let { t.voice = it }
+        t.setSpeechRate(MascotAi.rate(ctx))
+        t.setPitch(MascotAi.pitch(ctx))
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mascot")
+    }
+
+    fun prepare() {
+        if (tts == null) tts = TextToSpeech(ctx.applicationContext, this)
+    }
+
+    /** Установленные русские голоса. Пусто, пока движок не запустился. */
+    fun russianVoices(): List<Voice> = try {
+        tts?.voices.orEmpty()
+            .filter {
+                it.locale.language == "ru" &&
+                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features
+            }
+            .sortedBy { it.name }
+    } catch (e: Exception) {
+        emptyList()
     }
 
     fun stop() {
@@ -294,6 +332,7 @@ fun MascotAiSettings() {
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        VoiceSettings()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Читать ответ вслух", Modifier.weight(1f))
             Switch(checked = speak, onCheckedChange = {
@@ -302,4 +341,52 @@ fun MascotAiSettings() {
             })
         }
     }
+}
+
+/** Выбор голоса телефона, скорости и высоты. */
+@Composable
+private fun VoiceSettings() {
+    val ctx = LocalContext.current
+    val speaker = remember { Speaker(ctx) }
+    DisposableEffect(Unit) {
+        speaker.prepare()
+        onDispose { speaker.shutdown() }
+    }
+    var info by remember { mutableStateOf("") }
+    var rate by remember { mutableStateOf(MascotAi.rate(ctx)) }
+    var pitch by remember { mutableStateOf(MascotAi.pitch(ctx)) }
+    val sample = "Привет! Давай вместе сделаем уроки."
+
+    Button(onClick = {
+        val voices = speaker.russianVoices()
+        if (voices.isEmpty()) {
+            info = "Голоса ещё не загрузились или не установлены. Нажми ещё раз."
+        } else {
+            val i = (voices.indexOfFirst { it.name == MascotAi.voiceName(ctx) } + 1) % voices.size
+            MascotAi.setVoiceName(ctx, voices[i].name)
+            info = "Голос ${i + 1} из ${voices.size}"
+            speaker.speak(sample)
+        }
+    }) { Text("🔊 Следующий голос") }
+    if (info.isNotEmpty()) Text(info, fontSize = 12.sp)
+    Text("Скорость: ${(rate * 100).toInt()}%")
+    Slider(
+        value = rate,
+        onValueChange = { rate = it },
+        onValueChangeFinished = {
+            MascotAi.setTone(ctx, rate, pitch)
+            speaker.speak(sample)
+        },
+        valueRange = 0.6f..1.5f
+    )
+    Text("Высота: ${(pitch * 100).toInt()}%")
+    Slider(
+        value = pitch,
+        onValueChange = { pitch = it },
+        onValueChangeFinished = {
+            MascotAi.setTone(ctx, rate, pitch)
+            speaker.speak(sample)
+        },
+        valueRange = 0.7f..1.6f
+    )
 }
