@@ -256,12 +256,15 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     var thinking by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var showInput by remember { mutableStateOf(false) }
+    var topic by remember { mutableStateOf<Topic?>(null) }
+    LaunchedEffect(bubble) { if (bubble == null) topic = null }
     val speaker = remember { Speaker(ctx) }
     DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
 
     // вопрос аватару: текст уходит в DeepSeek, ответ приходит в облачко
     val askQuestion: (String) -> Unit = { q ->
         thinking = true
+        topic = Topic.detect(q)
         bubbleHint = false
         bubble = "Думаю…"
         MascotAi.ask(ctx, q, ScheduleStore(ctx).loadLessonsEffective(), MASCOTS.firstOrNull { it.first == id }?.second ?: "Помощник") { result ->
@@ -530,6 +533,16 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                 val petAge = tSec - petStart
                 if (petAge in 0f..2.5f) drawHearts(petAge)
             }
+        }
+
+        val shownTopic = topic
+        if (shownTopic != null && bubble != null) {
+            Box(
+                Modifier.align(Alignment.BottomStart)
+                    .offset { IntOffset(x.roundToInt(), (sink - dragY).roundToInt()) }
+                    .size(mw, mh),
+                contentAlignment = Alignment.Center
+            ) { TopicEffect(shownTopic) }
         }
 
         val b = bubble
