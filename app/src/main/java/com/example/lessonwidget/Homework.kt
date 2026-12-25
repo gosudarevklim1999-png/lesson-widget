@@ -80,6 +80,7 @@ class HomeworkStore(context: Context) {
 fun HomeworkScreen(lessons: List<Lesson>) {
     val context = LocalContext.current
     val store = remember { HomeworkStore(context) }
+    val coinsContext = androidx.compose.ui.platform.LocalContext.current
     var tasks by remember { mutableStateOf(store.load()) }
     var subject by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -180,6 +181,7 @@ fun HomeworkScreen(lessons: List<Lesson>) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
+                            if (!task.done) Coins.reward(coinsContext, "h:${task.id}", 3)
                             update(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it })
                         }) { Text(if (task.done) "Вернуть" else "Выполнено") }
                         TextButton(onClick = {

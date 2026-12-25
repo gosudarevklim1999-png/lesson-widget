@@ -595,7 +595,11 @@ fun MascotCard() {
         }
     }
 
+    var showRoom by remember { mutableStateOf(false) }
+    if (showRoom) RoomDialog { showRoom = false }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.Button(onClick = { showRoom = true }) { Text("🏠 Комната и магазин") }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Помощник-аватар", fontWeight = FontWeight.SemiBold)

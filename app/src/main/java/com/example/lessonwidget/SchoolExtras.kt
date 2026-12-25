@@ -339,6 +339,10 @@ fun PackDialog(onClose: () -> Unit) {
                                 checked = key in checked,
                                 onCheckedChange = {
                                     Pack.setChecked(ctx, date, key, it)
+                                    val now = Pack.checked(ctx, date)
+                                    if (!date.isBefore(today) && items.all { x -> x.first in now }) {
+                                        Coins.reward(ctx, "p:$date", 3)
+                                    }
                                     version += 1
                                 }
                             )
