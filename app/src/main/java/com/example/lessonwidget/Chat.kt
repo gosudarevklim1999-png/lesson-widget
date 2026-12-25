@@ -1,0 +1,104 @@
+package com.example.lessonwidget
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+/** Переписка живёт, пока приложение открыто. Первое поле: true, если писал ученик. */
+private val messages = mutableStateListOf<Pair<Boolean, String>>()
+private var waiting by mutableStateOf(false)
+
+@Composable
+fun ChatDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    val hero = remember {
+        MascotPrefs.load(ctx)
+        MASCOTS.firstOrNull { it.first == MascotPrefs.id }?.second ?: "Помощник"
+    }
+    val close = {
+        // недождавшийся ответ отменяется
+        if (waiting) {
+            MascotAi.cancel()
+            waiting = false
+        }
+        onClose()
+    }
+    fun send() {
+        val q = text.trim()
+        if (q.isEmpty() || waiting) return
+        text = ""
+        messages.add(true to q)
+        if (!MascotAi.hasKey(ctx)) {
+            messages.add(false to "Сначала добавьте ключ в настройках аватара.")
+            return
+        }
+        waiting = true
+        MascotAi.ask(ctx, q, ScheduleStore(ctx).loadLessonsEffective(), hero) { result ->
+            waiting = false
+            messages.add(false to result.getOrElse { it.message ?: "Не получилось ответить." })
+        }
+    }
+
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color(0xFF101C2E)).systemBarsPadding().imePadding().padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(hero, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = close) { Text("Закрыть") }
+            }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                reverseLayout = true,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (waiting) item { Text("Думаю…", color = Color.White.copy(alpha = 0.6f)) }
+                items(messages.asReversed()) { (mine, message) ->
+                    Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+                        Text(
+                            message,
+                            Modifier.fillMaxWidth(0.85f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (mine) Color(0xFF2F6FDB) else Color(0xFF24344D))
+                                .padding(12.dp),
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    placeholder = { Text("Напиши вопрос") },
+                    maxLines = 4
+                )
+                Button(onClick = { send() }, enabled = !waiting && text.isNotBlank()) { Text("➤") }
+            }
+        }
+    }
+}

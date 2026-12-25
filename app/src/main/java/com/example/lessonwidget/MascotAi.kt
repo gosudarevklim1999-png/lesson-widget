@@ -88,6 +88,11 @@ object MascotAi {
         prefs(ctx).edit().putBoolean("speak", value).apply()
     }
 
+    fun kids(ctx: Context): Boolean = prefs(ctx).getBoolean("kids", true)
+    fun setKids(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean("kids", value).apply()
+    }
+
     fun voiceName(ctx: Context): String = prefs(ctx).getString("voice", "") ?: ""
     fun rate(ctx: Context): Float = prefs(ctx).getFloat("rate", 1f)
     fun pitch(ctx: Context): Float = prefs(ctx).getFloat("pitch", 1f)
@@ -112,8 +117,7 @@ object MascotAi {
         return "Ты дружелюбный аватар-помощник школьника, тебя зовут $hero. " +
             "Отвечай по-русски, тепло и просто, коротко: не больше пяти предложений. " +
             "Пиши простым текстом, без звёздочек, решёток, таблиц и списков с символами. " +
-            "Помогай с учёбой и школьной жизнью. Объясняй, а не решай всё за ученика: " +
-            "в задачах давай наводящие шаги и подсказки. " +
+            "Помогай с учёбой и школьной жизнью. " +
             "Не обсуждай ничего для взрослых, насилие и опасные вещи. " +
             "Не проси и не запоминай личные данные: адрес, телефон, пароли, фотографии. " +
             "Если вопрос не для детей или опасный, мягко откажись и посоветуй поговорить с родителями или учителем. " +
@@ -127,14 +131,22 @@ object MascotAi {
         ctx: Context, question: String, lessons: List<Lesson>, hero: String,
         onDone: (Result<String>) -> Unit
     ) {
-        val quick = calc(question)
+        val kids = kids(ctx)
+        val found = calc(question)
+        // в детском режиме ответ не называется
+        val quick = if (kids && found != null) "Попробуй сначала сам! Напиши свой ответ, а я проверю." else found
         if (quick != null) {
             val number = ++seq
             main.post { if (number == seq) onDone(Result.success(quick)) }
             return
         }
         val apiKey = key(ctx)
-        val system = systemPrompt(hero, lessons)
+        val system = systemPrompt(hero, lessons) + if (kids) {
+            " Включён детский режим: не называй готовый ответ. Дай подсказку или первый шаг и спроси, что получилось. " +
+                "Если ученик назвал свой ответ, скажи, верный ли он."
+        } else {
+            " Детский режим выключен: сразу дай прямой ответ, потом коротко объясни."
+        }
         val past = history.takeLast(6).toList()
         val blaze = useBlaze(ctx)
         val model = if (blaze) blazeModel(ctx) else MODEL
@@ -382,6 +394,14 @@ fun MascotAiSettings() {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+        var kidsMode by remember { mutableStateOf(MascotAi.kids(ctx)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Детский режим: подсказки вместо ответов", Modifier.weight(1f))
+            Switch(checked = kidsMode, onCheckedChange = {
+                kidsMode = it
+                MascotAi.setKids(ctx, it)
+            })
         }
         VoiceSettings()
         Row(verticalAlignment = Alignment.CenterVertically) {

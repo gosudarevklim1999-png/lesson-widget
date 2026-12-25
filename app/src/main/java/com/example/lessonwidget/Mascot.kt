@@ -84,6 +84,11 @@ val MASCOTS = listOf(
     "cat" to "Котик", "penguin" to "Пингвин", "fox" to "Лиса"
 )
 
+/** Прячет головной убор, пока надет костюм по теме. */
+internal object HeadGear {
+    var hidden = false
+}
+
 /** Наряды аватара. */
 data class Outfit(val hat: Boolean = false, val glasses: Boolean = false, val backpack: Boolean = false)
 
@@ -540,7 +545,14 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                 }
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, outfit, baseline)
+                // костюм на голову заменяет свою и сезонную шапку
+                val covers = bubble != null && topic in listOf(
+                    Topic.SPACE, Topic.MATH, Topic.SPORT, Topic.MUSIC, Topic.FUN, Topic.ANIMALS
+                )
+                HeadGear.hidden = covers
+                val worn = if (covers) outfit.copy(hat = false) else outfit
+                drawMascot(id, phase, walking || dragging, tSec, facingRight, mood, worn, baseline)
+                HeadGear.hidden = false
                 val petAge = tSec - petStart
                 if (petAge in 0f..2.5f) drawHearts(petAge)
                 val costume = topic
@@ -628,8 +640,11 @@ fun MascotCard() {
 
     var showRoom by remember { mutableStateOf(false) }
     if (showRoom) RoomDialog { showRoom = false }
+    var showChat by remember { mutableStateOf(false) }
+    if (showChat) ChatDialog { showChat = false }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.Button(onClick = { showChat = true }) { Text("💬 Чат с аватаром") }
         androidx.compose.material3.Button(onClick = { showRoom = true }) { Text("🏠 Комната и магазин") }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -760,6 +775,8 @@ private fun DrawScope.drawSeasonGear(
     eyeCx: Float, eyeY: Float, eyeDx: Float, hatOk: Boolean, glassesOk: Boolean
 ) {
     if (season == null) return
+    @Suppress("NAME_SHADOWING")
+    val hatOk = hatOk && !HeadGear.hidden
     when (season) {
         Season.NEW_YEAR -> if (hatOk) {
             val peakX = cx + w * 0.3f
