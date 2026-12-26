@@ -434,6 +434,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var showHelper by remember { mutableStateOf(false) }
     var barH by remember { mutableIntStateOf(0) }
     remember { MascotPrefs.load(ctx) }
+    remember { Eco.load(ctx) }
     var greetingOn by remember { mutableStateOf(store.greeting) }
     var showGreeting by rememberSaveable { mutableStateOf(store.greeting && !MainActivity.skipGreeting) }
     BackHandler(enabled = showHelper) { showHelper = false }
@@ -483,8 +484,8 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                         .onSizeChanged { rootSize = it }
                         .drawBehind { if (backdrop != null) drawContext.canvas.nativeCanvas.drawBitmap(backdrop, 0f, 0f, null) }
                 ) {
-                    if (snow) SeasonOverlay(blurMod)
-                    if (snow && drifts && winter) {
+                    if (snow && !Eco.on) SeasonOverlay(blurMod)
+                    if (snow && !Eco.on && drifts && winter) {
                         SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(blurMod))
                     }
                     if (showGreeting) {
@@ -583,7 +584,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                             }
                         }
                     }
-                    if (!showHelper && !showGreeting && MascotPrefs.enabled) {
+                    if (!showHelper && !showGreeting && MascotPrefs.enabled && !Eco.on) {
                         MascotLayer(lessons, barH, liquid) { showHelper = true }
                     }
                 }
@@ -1009,6 +1010,10 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Экономия батареи (без снега и гуляющего аватара)", Modifier.weight(1f))
+                        Switch(checked = Eco.on, onCheckedChange = { Eco.set(ctx, it) })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Падающий снег на фоне", Modifier.weight(1f))
