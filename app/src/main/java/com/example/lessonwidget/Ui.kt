@@ -896,6 +896,8 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
             label = { Text("HEX-цвет") },
             singleLine = true
         )
+
+        ColorExtrasSection(color) { pick(it) }
     }
 }
 

@@ -113,7 +113,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
             val big = c.big
             val color = if (store.perSubject && big != null)
                 store.subjectColors()[big.subject] ?: store.widgetColor
-            else store.widgetColor
+            else ColorExtras.main(context, store.widgetColor)
             val st = WidgetBg.effectiveStyle(store)
             val textColor = WidgetBg.textColor(st, color)
             val labelColor = WidgetBg.labelColor(st, color, textColor)
@@ -234,7 +234,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
             // цвета
             val color = if (store.perSubject && big != null)
                 store.subjectColors()[big.subject] ?: store.widgetColor
-            else store.widgetColor
+            else ColorExtras.main(context, store.widgetColor)
             val st = WidgetBg.effectiveStyle(store)
             val textColor = WidgetBg.textColor(st, color)
             val labelColor = WidgetBg.labelColor(st, color, textColor)

@@ -90,6 +90,7 @@ object WidgetBg {
         val a = store.glass * 255 / 100
         val st = effectiveStyle(store)
 
+        val second = ColorExtras.get(ctx, "grad")
         c.save()
         c.clipPath(clip)
         when (st) {
@@ -98,7 +99,7 @@ object WidgetBg {
                 gp.shader = LinearGradient(
                     0f, 0f, 0f, h.toFloat(),
                     ColorUtils.blendARGB(base, WHITE, 0.16f),
-                    ColorUtils.blendARGB(base, 0xFF000000.toInt(), 0.28f),
+                    ColorUtils.blendARGB(if (second != 0) second else base, 0xFF000000.toInt(), 0.28f),
                     Shader.TileMode.CLAMP
                 )
                 gp.alpha = a
@@ -107,7 +108,14 @@ object WidgetBg {
                 hp.shader = LinearGradient(0f, 0f, 0f, h * 0.55f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
                 c.drawRect(0f, 0f, w.toFloat(), h * 0.55f, hp)
             }
-            NORMAL -> c.drawRect(rect, paint(base, a))
+            NORMAL -> {
+                val np = paint(base, a)
+                if (second != 0) {
+                    np.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), base, second, Shader.TileMode.CLAMP)
+                    np.alpha = a
+                }
+                c.drawRect(rect, np)
+            }
             NEON -> c.drawRect(rect, paint(0xFF0A0A14.toInt(), maxOf(a, 215)))
             BLACK -> c.drawRect(rect, paint(0xFF000000.toInt(), maxOf(a, 200)))
             PASTEL -> c.drawRect(rect, paint(ColorUtils.blendARGB(base, WHITE, 0.62f), a))

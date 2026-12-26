@@ -57,8 +57,8 @@ class DayWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_REFRESH = "com.example.lessonwidget.DAY_REFRESH"
 
-        private val RED = 0xFFFF4D5E.toInt()
-        private val RED_DIM = 0x99FF4D5E.toInt()
+        private var RED = 0xFFFF4D5E.toInt()
+        private var RED_DIM = 0x99FF4D5E.toInt()
         private val GRAY = 0xFF8E8E93.toInt()
         private val GRAY_DIM = 0xFF5F5F64.toInt()
         private val WHITE = 0xFFFFFFFF.toInt()
@@ -184,6 +184,8 @@ class DayWidgetProvider : AppWidgetProvider() {
         private fun minutesText(m: Int): String = if (m >= 100) "${m / 60}ч" else m.toString()
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int) {
+            RED = ColorExtras.accent(context, 0xFFFF4D5E.toInt())
+            RED_DIM = (RED and 0x00FFFFFF) or (0x99 shl 24)
             val store = ScheduleStore(context)
             val now = LocalDateTime.now()
             val nowMin = now.hour * 60 + now.minute
@@ -319,6 +321,7 @@ class DayWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             v.setOnClickPendingIntent(R.id.root, open)
+            v.setInt(R.id.day_bg, "setColorFilter", ColorExtras.panel(context))
             manager.updateAppWidget(id, v)
         }
     }

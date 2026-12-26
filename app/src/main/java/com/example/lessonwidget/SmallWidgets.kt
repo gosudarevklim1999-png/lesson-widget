@@ -79,6 +79,7 @@ class BagWidgetProvider : AppWidgetProvider() {
                 if (items.isEmpty()) "🎒 Уроков нет" else "🎒 На $day: $done из ${items.size}"
             )
             views.setOnClickPendingIntent(R.id.bag_title, openApp(context))
+            views.setInt(R.id.bag_bg, "setColorFilter", ColorExtras.panel(context))
             ROWS.forEachIndexed { i, row ->
                 val item = sorted.getOrNull(i)
                 if (item == null) {
@@ -124,6 +125,9 @@ class AvatarWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_avatar)
             views.setImageViewBitmap(R.id.avatar_image, widgetMascotBitmap(context, lessons, LocalDateTime.now(), 300))
             views.setOnClickPendingIntent(R.id.avatar_image, openApp(context))
+            val panel = ColorExtras.panel(context)
+            views.setViewVisibility(R.id.avatar_bg, if (panel == 0) View.GONE else View.VISIBLE)
+            views.setInt(R.id.avatar_bg, "setColorFilter", panel)
             manager.updateAppWidget(id, views)
         }
     }
