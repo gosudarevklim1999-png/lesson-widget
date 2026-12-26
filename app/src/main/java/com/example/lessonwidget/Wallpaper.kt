@@ -40,7 +40,7 @@ val LocalBackdrop = compositionLocalOf<Bitmap?> { null }
 /** Задний план: готовые картинки или своё фото. */
 object Wallpaper {
     val names = listOf(
-        "" to "Цвет темы", "red" to "Красные волны", "neon" to "Неон",
+        "" to "Цвет темы", "grad" to "Градиент под мой цвет", "red" to "Красные волны", "neon" to "Неон",
         "gold" to "Золотые круги", "graphite" to "Графит", "photo" to "Моё фото"
     )
     var id by mutableStateOf("")
@@ -53,11 +53,32 @@ object Wallpaper {
 
     fun load(ctx: Context) {
         id = prefs(ctx).getString("id", "") ?: ""
+        follow = prefs(ctx).getBoolean("follow", true)
     }
 
     fun select(ctx: Context, value: String) {
         id = value
         prefs(ctx).edit().putString("id", value).apply()
+    }
+
+    var follow by mutableStateOf(true)
+        private set
+
+    fun setFollow(ctx: Context, value: Boolean) {
+        follow = value
+        prefs(ctx).edit().putBoolean("follow", value).apply()
+        version++
+    }
+
+    /** Берёт яркость и насыщенность из узора, а оттенок из выбранного цвета. */
+    private fun tint(color: Int, accent: Int, shift: Float = 0f): Int {
+        val own = FloatArray(3)
+        val mine = FloatArray(3)
+        android.graphics.Color.colorToHSV(color, own)
+        android.graphics.Color.colorToHSV(accent, mine)
+        own[0] = (mine[0] + shift + 360f) % 360f
+        own[1] = maxOf(own[1], 0.45f) * minOf(1f, mine[1] * 1.3f)
+        return android.graphics.Color.HSVToColor(own)
     }
 
     fun savePhoto(ctx: Context, uri: Uri) {
@@ -71,7 +92,7 @@ object Wallpaper {
         }
     }
 
-    fun bitmap(ctx: Context, w: Int, h: Int): Bitmap? {
+    fun bitmap(ctx: Context, w: Int, h: Int, accent: Int): Bitmap? {
         if (id.isEmpty() || w <= 0 || h <= 0) return null
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
@@ -108,33 +129,48 @@ object Wallpaper {
             p.strokeWidth = width * 0.3f
             draw()
         }
+        fun col(c0: Long, shift: Float = 0f): Int =
+            if (follow) tint(c0.toInt(), accent, shift) else c0.toInt()
         when (id) {
+            "grad" -> {
+                val second = ColorExtras.get(ctx, "grad")
+                val top = tint(0xFF9999FF.toInt(), accent)
+                val middle = tint(0xFF444488.toInt(), if (second != 0) second else accent, if (second != 0) 0f else 35f)
+                p.style = Paint.Style.FILL
+                p.shader = android.graphics.LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(),
+                    intArrayOf(top, middle, tint(0xFF111122.toInt(), accent)), null, Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.shader = null
+                c.drawColor(0x30000000)
+            }
             "red" -> {
-                c.drawColor(0xFF1A0508.toInt())
+                c.drawColor(col(0xFF1A0508L))
                 var y = -w.toFloat()
                 while (y < h + w) {
-                    tube(w * 0.09f, 0xFF8E1F2C.toInt(), 0xFFFF8A8A.toInt()) { c.drawLine(0f, y, w.toFloat(), y + w * 0.6f, p) }
+                    tube(w * 0.09f, col(0xFF8E1F2CL), col(0xFFFF8A8AL)) { c.drawLine(0f, y, w.toFloat(), y + w * 0.6f, p) }
                     y += w * 0.19f
                 }
             }
             "gold" -> {
-                c.drawColor(0xFF150F02.toInt())
+                c.drawColor(col(0xFF150F02L))
                 for (i in 1..14) {
-                    tube(w * 0.08f, 0xFF8A6412.toInt(), 0xFFFFE08A.toInt()) { c.drawCircle(w * 0.5f, h * 0.35f, i * w * 0.14f, p) }
+                    tube(w * 0.08f, col(0xFF8A6412L), col(0xFFFFE08AL)) { c.drawCircle(w * 0.5f, h * 0.35f, i * w * 0.14f, p) }
                 }
             }
             "neon" -> {
-                c.drawColor(0xFF120A3A.toInt())
+                c.drawColor(col(0xFF120A3AL))
                 p.style = Paint.Style.FILL
-                blob(w * 0.9f, h * 0.15f, w * 0.8f, 0xFFFF3D9A.toInt())
-                blob(w * 0.1f, h * 0.35f, w * 0.9f, 0xFF7B2CFF.toInt())
-                blob(w * 0.5f, h * 0.9f, w * 1.1f, 0xFF1EA7FF.toInt())
+                blob(w * 0.9f, h * 0.15f, w * 0.8f, col(0xFFFF3D9AL, 40f))
+                blob(w * 0.1f, h * 0.35f, w * 0.9f, col(0xFF7B2CFFL, 0f))
+                blob(w * 0.5f, h * 0.9f, w * 1.1f, col(0xFF1EA7FFL, -40f))
             }
             else -> {
-                c.drawColor(0xFF0B0C0E.toInt())
+                c.drawColor(col(0xFF0B0C0EL))
                 var x = -h.toFloat()
                 while (x < w) {
-                    tube(w * 0.1f, 0xFF2A2D33.toInt(), 0xFF8B9099.toInt()) { c.drawLine(x, 0f, x + h * 0.6f, h.toFloat(), p) }
+                    tube(w * 0.1f, col(0xFF2A2D33L), col(0xFF8B9099L)) { c.drawLine(x, 0f, x + h * 0.6f, h.toFloat(), p) }
                     x += w * 0.22f
                 }
             }
@@ -203,6 +239,12 @@ fun WallpaperSettings() {
     }
     Column(Modifier.fillMaxWidth()) {
         Text("Задний план", fontWeight = FontWeight.SemiBold)
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.Switch(Wallpaper.follow, { Wallpaper.setFollow(ctx, it) })
+            Text("  Узоры под мой цвет")
+        }
         Wallpaper.names.filter { it.first != "photo" }.forEach { (key, title) ->
             TextButton(onClick = { Wallpaper.select(ctx, key) }) {
                 Text(if (Wallpaper.id == key) "✓ $title" else title)
