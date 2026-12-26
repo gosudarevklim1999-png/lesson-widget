@@ -172,7 +172,7 @@ private fun WidgetBody(store: ScheduleStore, lessons: List<Lesson>, accent: Int)
     var photoVersion by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
     val hasPhoto = remember(photoVersion) { store.hasPhoto() }
-    val subjects = remember(lessons) { lessons.map { it.subject }.distinct() }
+    val subjects = remember(lessons) { (lessons.map { it.subject } + store.loadClubs().map { it.name }).distinct() }
     val baseHue = hsvOf(accent).first
 
     fun refresh() = LessonWidgetProvider.refreshAll(ctx)
@@ -530,6 +530,8 @@ private fun WidgetBody(store: ScheduleStore, lessons: List<Lesson>, accent: Int)
                     Text("Цвет", fontSize = 12.sp)
                     ColorGrid(selected = colors[sbj], size = 32.dp, gap = 6.dp) { c ->
                         store.setSubjectColor(sbj, c)
+                        perSubject = true
+                        store.perSubject = true
                         colors = store.subjectColors()
                         refresh()
                     }

@@ -169,6 +169,8 @@ fun ClubsDialog(onClose: () -> Unit) {
     var end by remember { mutableStateOf("") }
     var room by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var painting by remember { mutableStateOf<String?>(null) }
+    var colors by remember { mutableStateOf(store.subjectColors()) }
 
     fun save(list: List<Club>) {
         store.saveClubs(list)
@@ -193,7 +195,17 @@ fun ClubsDialog(onClose: () -> Unit) {
                             "${c.name} · ${DAYS[c.day - 1]} ${fmt(c.start)}–${fmt(c.end)}$r",
                             Modifier.weight(1f)
                         )
+                        TextButton(onClick = { painting = if (painting == c.name) null else c.name }) {
+                            Text("🎨", color = colors[c.name]?.let { Color(it) } ?: Color.Unspecified)
+                        }
                         TextButton(onClick = { save(clubs.filter { it.id != c.id }) }) { Text("Убрать") }
+                    }
+                    if (painting == c.name) ColorGrid(selected = colors[c.name], size = 28.dp, gap = 4.dp) { color ->
+                        store.setSubjectColor(c.name, color)
+                        store.perSubject = true
+                        colors = store.subjectColors()
+                        painting = null
+                        applyChanges(ctx)
                     }
                 }
                 Text("Новый кружок", fontWeight = FontWeight.SemiBold)

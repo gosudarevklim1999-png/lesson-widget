@@ -1,6 +1,11 @@
 package com.example.lessonwidget
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +78,9 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
         MascotPrefs.load(ctx)
         MASCOTS.firstOrNull { it.first == MascotPrefs.id }?.second ?: "Помощник"
     }
+    val speaker = remember { Speaker(ctx) }
+    DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
+    var aloud by remember { mutableStateOf(MascotAi.speakAnswers(ctx)) }
     val close = {
         // недождавшийся ответ отменяется
         if (waiting) {
@@ -93,7 +101,17 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
         waiting = true
         MascotAi.ask(ctx, q, ScheduleStore(ctx).loadLessonsEffective(), hero) { result ->
             waiting = false
-            ChatLog.add(ctx, false, result.getOrElse { it.message ?: "Не получилось ответить." })
+            val answer = result.getOrElse { it.message ?: "Не получилось ответить." }
+            ChatLog.add(ctx, false, answer)
+            if (aloud && result.isSuccess) speaker.speak(answer)
+        }
+    }
+
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val said = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (res.resultCode == Activity.RESULT_OK && !said.isNullOrBlank()) {
+            text = said
+            send()
         }
     }
 
@@ -109,6 +127,11 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Color(0xFF101C2E)).systemBarsPadding().imePadding().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(hero, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = {
+                    aloud = !aloud
+                    MascotAi.setSpeak(ctx, aloud)
+                    if (!aloud) speaker.stop()
+                }) { Text(if (aloud) "🔊 Вслух" else "🔇 Молча") }
                 TextButton(onClick = close) { Text("Закрыть") }
             }
             LazyColumn(
@@ -138,6 +161,18 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
                     placeholder = { Text("Напиши вопрос") },
                     maxLines = 4
                 )
+                TextButton(onClick = {
+                    speaker.stop()
+                    try {
+                        voice.launch(
+                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                        )
+                    } catch (e: Exception) {
+                        ChatLog.add(ctx, false, "На телефоне нет голосового ввода.")
+                    }
+                }, enabled = !waiting) { Text("🎤") }
                 Button(onClick = { send() }, enabled = !waiting && text.isNotBlank()) { Text("➤") }
             }
         }
