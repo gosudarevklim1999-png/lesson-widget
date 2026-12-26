@@ -1130,7 +1130,7 @@ fun SettingsScreen(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Lesson Widget $version", fontWeight = FontWeight.SemiBold)
+                    Text("Дневник+ $version", fontWeight = FontWeight.SemiBold)
                     Text("Новые версии выкладываются на странице релизов GitHub. Нажми, скачай файл и установи.",
                         fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
                     OutlinedButton(

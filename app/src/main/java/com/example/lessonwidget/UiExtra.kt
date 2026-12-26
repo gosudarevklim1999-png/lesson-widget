@@ -132,7 +132,7 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
                 }
                 Button(onClick = onOpenSettings) { Text("Включить чтение уведомлений") }
                 Text(
-                    "Если на Android 13 и новее переключатель недоступен: Настройки → Приложения → Lesson Widget → " +
+                    "Если на Android 13 и новее переключатель недоступен: Настройки → Приложения → Дневник+ → " +
                         "⋮ → «Разрешить ограниченные настройки», потом включи доступ снова.",
                     fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
                 )

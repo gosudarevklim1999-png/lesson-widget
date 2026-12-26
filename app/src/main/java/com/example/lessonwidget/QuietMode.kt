@@ -173,7 +173,7 @@ fun QuietCard() {
         }
         if (on && !granted) {
             Text(
-                "Нужен доступ к режиму «Не беспокоить». Найди Lesson Widget в списке и включи.",
+                "Нужен доступ к режиму «Не беспокоить». Найди Дневник+ в списке и включи.",
                 fontSize = 12.sp, color = Color(0xFFFFB74D)
             )
             OutlinedButton(

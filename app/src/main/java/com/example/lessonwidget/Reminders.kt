@@ -414,7 +414,7 @@ fun RemindersCard() {
 
         if ((Reminders.lessonOn || Reminders.eveningOn) && !allowed) {
             Text(
-                "Уведомления для Lesson Widget выключены. Разреши их, иначе напоминания не придут.",
+                "Уведомления для Дневник+ выключены. Разреши их, иначе напоминания не придут.",
                 fontSize = 12.sp, color = Color(0xFFFFB74D)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

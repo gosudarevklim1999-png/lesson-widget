@@ -130,7 +130,7 @@ fun buildWeekCard(ctx: Context): Bitmap {
     // аватар внизу
     val mascot = widgetMascotBitmap(ctx, store.loadLessonsEffective(), now, 330)
     c.drawBitmap(mascot, (w - mascot.width) / 2f, 960f, null)
-    text("Lesson Widget", 30f, 0x80FFFFFF.toInt(), 1315f)
+    text("Дневник+", 30f, 0x80FFFFFF.toInt(), 1315f)
     return bmp
 }
 
