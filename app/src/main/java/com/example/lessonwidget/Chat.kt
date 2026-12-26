@@ -65,7 +65,7 @@ object ChatLog {
 private var waiting by mutableStateOf(false)
 
 @Composable
-fun ChatDialog(onClose: () -> Unit) {
+fun ChatDialog(first: String? = null, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var text by remember { mutableStateOf("") }
     remember { ChatLog.load(ctx) }
@@ -94,6 +94,14 @@ fun ChatDialog(onClose: () -> Unit) {
         MascotAi.ask(ctx, q, ScheduleStore(ctx).loadLessonsEffective(), hero) { result ->
             waiting = false
             ChatLog.add(ctx, false, result.getOrElse { it.message ?: "Не получилось ответить." })
+        }
+    }
+
+    // вопрос, с которым открыли чат из учебника
+    LaunchedEffect(Unit) {
+        if (first != null) {
+            text = first
+            send()
         }
     }
 

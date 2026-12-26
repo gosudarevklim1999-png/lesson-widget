@@ -69,6 +69,12 @@ object MascotAi {
     private val history = ArrayList<Pair<String, String>>()
     private var seq = 0
 
+    /** Новый разговор: прошлые вопросы не учитываются. */
+    fun reset() {
+        cancel()
+        history.clear()
+    }
+
     /** Забыть вопрос, на который ещё нет ответа: опоздавший ответ не покажется. */
     fun cancel() {
         seq++
@@ -141,7 +147,7 @@ object MascotAi {
             return
         }
         val apiKey = key(ctx)
-        val system = systemPrompt(hero, lessons) + if (kids) {
+        val system = systemPrompt(hero, lessons) + Textbooks.prompt(ctx) + if (kids) {
             " Включён детский режим: не называй готовый ответ. Дай подсказку или первый шаг и спроси, что получилось. " +
                 "Если ученик назвал свой ответ, скажи, верный ли он."
         } else {

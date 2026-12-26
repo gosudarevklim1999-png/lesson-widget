@@ -648,11 +648,14 @@ fun MascotCard() {
     if (showRoom) RoomDialog { showRoom = false }
     var showChat by remember { mutableStateOf(false) }
     if (showChat) ChatDialog { showChat = false }
+    var showBooks by remember { mutableStateOf(false) }
+    if (showBooks) TextbookDialog { showBooks = false }
     var showFocus by remember { mutableStateOf(false) }
     if (showFocus) FocusDialog { showFocus = false }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.material3.Button(onClick = { showChat = true }) { Text("💬 Чат с аватаром") }
+        androidx.compose.material3.Button(onClick = { showBooks = true }) { Text("📚 Учебники") }
         androidx.compose.material3.Button(onClick = { showRoom = true }) { Text("🏠 Комната и магазин") }
         androidx.compose.material3.Button(onClick = { showFocus = true }) { Text("⏱ Фокус-таймер") }
         Row(verticalAlignment = Alignment.CenterVertically) {

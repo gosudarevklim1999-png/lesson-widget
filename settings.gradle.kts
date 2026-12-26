@@ -10,6 +10,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io") // распознавание текста (Tesseract)
     }
 }
 rootProject.name = "LessonWidget"
