@@ -435,6 +435,15 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var barH by remember { mutableIntStateOf(0) }
     remember { MascotPrefs.load(ctx) }
     remember { Eco.load(ctx) }
+    // раз в полминуты проверяем, не настал ли вечер
+    var hour by remember { mutableIntStateOf(java.time.LocalTime.now().hour) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            hour = java.time.LocalTime.now().hour
+        }
+    }
+    val night = Eco.isNight(hour)
     var greetingOn by remember { mutableStateOf(store.greeting) }
     var showGreeting by rememberSaveable { mutableStateOf(store.greeting && !MainActivity.skipGreeting) }
     BackHandler(enabled = showHelper) { showHelper = false }
@@ -483,10 +492,10 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                         .background(Brush.verticalGradient(listOf(top, bottom)))
                         .onSizeChanged { rootSize = it }
                         .drawBehind { if (backdrop != null) drawContext.canvas.nativeCanvas.drawBitmap(backdrop, 0f, 0f, null)
-                            drawRect(Color.Black.copy(alpha = Eco.dim)) }
+                            drawRect(Color.Black.copy(alpha = if (night) maxOf(Eco.dim, 0.6f) else Eco.dim)) }
                 ) {
-                    if (snow && !Eco.on) SeasonOverlay(blurMod)
-                    if (snow && !Eco.on && drifts && winter) {
+                    if (snow && !Eco.on && !night) SeasonOverlay(blurMod)
+                    if (snow && !Eco.on && !night && drifts && winter) {
                         SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(blurMod))
                     }
                     if (showGreeting) {
@@ -587,6 +596,11 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                     }
                     if (!showHelper && !showGreeting && MascotPrefs.enabled && !Eco.on) {
                         MascotLayer(lessons, barH, liquid) { showHelper = true }
+                    }
+                    if (night) {
+                        // тёплая приглушающая плёнка; нажатия проходят сквозь неё
+                        Box(Modifier.fillMaxSize().zIndex(20f).background(Color(0x14FF8A00)))
+                        Box(Modifier.fillMaxSize().zIndex(20f).background(Color(0x26000000)))
                     }
                 }
             }
@@ -1018,6 +1032,18 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Экономия батареи (без снега и гуляющего аватара)", Modifier.weight(1f))
                         Switch(checked = Eco.on, onCheckedChange = { Eco.set(ctx, it) })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Ночная тема вечером", Modifier.weight(1f))
+                        Switch(checked = Eco.night, onCheckedChange = { Eco.setNight(ctx, it) })
+                    }
+                    if (Eco.night) {
+                        Text("Включается в ${Eco.nightFrom}:00, выключается в 7:00")
+                        Slider(
+                            value = Eco.nightFrom.toFloat(),
+                            onValueChange = { Eco.setNightFrom(ctx, Math.round(it)) },
+                            valueRange = 17f..23f, steps = 5
+                        )
                     }
                     Text("Затемнение фона: ${(Eco.dim * 100).toInt()}%")
                     Slider(value = Eco.dim, onValueChange = { Eco.setDim(ctx, it) }, valueRange = 0f..0.7f)
