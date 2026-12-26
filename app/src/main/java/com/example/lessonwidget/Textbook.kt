@@ -349,14 +349,27 @@ private fun TopicCard(topic: BookTopic, talk: (BookTopic, String) -> Unit) {
         if (topic.mark == 2) OutlinedTextField(topic.date, { Textbooks.update(ctx, topic.copy(date = it)) },
             label = { Text("Дата КР") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { talk(topic, "Поспрашивай меня по этой теме.") }) { Text("Поспрашивай") }
-            Button(onClick = { talk(topic, "Коротко объясни главное в этой теме.") }) { Text("Объясни") }
+            Button(onClick = { edit = false; talk(topic, "Поспрашивай меня по этой теме.") }, enabled = !edit) { Text("Поспрашивай") }
+            Button(onClick = { talk(topic, "Коротко объясни главное в этой теме.") }, enabled = !edit) { Text("Объясни") }
         }
         Row {
             TextButton(onClick = { edit = !edit }) { Text(if (edit) "Скрыть текст" else "Показать текст") }
             TextButton(onClick = { Textbooks.delete(ctx, topic) }) { Text("Удалить", color = Color(0xFFFF6B6B)) }
         }
-        if (edit) OutlinedTextField(topic.text, { Textbooks.update(ctx, topic.copy(text = it)) },
-            modifier = Modifier.fillMaxWidth(), maxLines = 15)
+        if (edit) TextEditor(topic)
     }
+}
+
+/** Правки сохраняются один раз, когда редактор закрывают, а не после каждой буквы. */
+@Composable
+private fun TextEditor(topic: BookTopic) {
+    val ctx = LocalContext.current
+    var draft by remember { mutableStateOf(topic.text) }
+    val latest by rememberUpdatedState(topic)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (draft != latest.text) Textbooks.update(ctx, latest.copy(text = draft))
+        }
+    }
+    OutlinedTextField(draft, { draft = it }, modifier = Modifier.fillMaxWidth(), maxLines = 15)
 }

@@ -461,8 +461,13 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     val wallContext = androidx.compose.ui.platform.LocalContext.current
     remember { Wallpaper.load(wallContext) }
     var rootSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val backdrop = remember(rootSize, Wallpaper.id, Wallpaper.version, accent) {
-        Wallpaper.bitmap(wallContext, rootSize.width, rootSize.height, accent)
+    var wallAccent by remember { mutableIntStateOf(accent) }
+    androidx.compose.runtime.LaunchedEffect(accent) {
+        kotlinx.coroutines.delay(250)
+        wallAccent = accent
+    }
+    val backdrop = remember(rootSize, Wallpaper.id, Wallpaper.version, wallAccent) {
+        Wallpaper.bitmap(wallContext, rootSize.width, rootSize.height, wallAccent)
     }
     // за стеклом приветствия приложение размыто; когда приветствие уходит, оно плавно проясняется
     var blurOn by remember { mutableStateOf(showGreeting) }
