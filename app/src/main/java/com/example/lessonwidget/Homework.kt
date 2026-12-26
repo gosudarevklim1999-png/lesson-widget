@@ -98,6 +98,14 @@ fun HomeworkScreen(lessons: List<Lesson>) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            var diary by remember { mutableStateOf(false) }
+            if (diary) DiaryDialog {
+                diary = false
+                tasks = store.load()
+            }
+            Button(onClick = { diary = true }, modifier = Modifier.fillMaxWidth()) { Text("📥 Забрать из дневника") }
+        }
+        item {
             GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Новое задание", fontWeight = FontWeight.SemiBold)

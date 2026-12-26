@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.lessonwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 59
-        versionName = "3.31"
+        versionCode = 60
+        versionName = "3.32"
         // только процессоры телефонов: иначе APK сильно растёт
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -56,6 +56,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.webkit:webkit:1.11.0")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.core:core-ktx:1.13.1")
