@@ -14,3 +14,6 @@
 *.keystore
 
 !app/debug.keystore
+
+*.jks
+lesson-key.txt

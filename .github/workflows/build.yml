@@ -28,7 +28,13 @@ jobs:
         with:
           gradle-version: 8.7
       - name: Build release APK
-        run: gradle assembleRelease --no-daemon
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] || { echo "Нет секретов KEYSTORE_BASE64 и KEYSTORE_PASSWORD"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > app/release.jks
+          gradle assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: LessonWidget-release-apk
