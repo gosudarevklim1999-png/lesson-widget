@@ -21,11 +21,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 private const val PAGE = "https://authedu.mosreg.ru/diary/homeworks/homeworks/"
 
@@ -40,9 +45,9 @@ private const val HOOK = """
   function keep(u, t) {
     try {
       u = String(u);
-      if (u.toLowerCase().indexOf('homework') < 0 || !t || t.length > 2000000) return;
+      if (!/homework|mark/i.test(u) || !t || t.length > 2000000) return;
       window.__hw.push({u: u.split('?')[0], t: t});
-      if (window.__hw.length > 20) window.__hw.shift();
+      if (window.__hw.length > 40) window.__hw.shift();
     } catch (e) {}
   }
   var f = window.fetch;
@@ -103,7 +108,55 @@ private fun collect(node: Any?, out: MutableList<Found>) {
     node.keys().forEach { collect(node.opt(it), out) }
 }
 
-/** Добавляет новые задания и возвращает сообщение для человека. */
+private data class Mark(val subject: String, val value: Int, val weight: Int, val date: LocalDate)
+
+/** Отметка это запись с баллом от 1 до 5 и весом. Предмет и дата могут стоять уровнем выше. */
+private fun marks(node: Any?, subject: String, date: LocalDate?, out: MutableMap<String, Mark>) {
+    if (node is JSONArray) {
+        for (i in 0 until node.length()) marks(node.opt(i), subject, date, out)
+        return
+    }
+    if (node !is JSONObject) return
+    val name = node.text("subject_name", "subjectName").ifEmpty { subject }
+    val day = try {
+        LocalDate.parse(node.text("date", "start_at").take(10))
+    } catch (e: Exception) {
+        date
+    }
+    val value = node.opt("value")?.toString()?.toIntOrNull()
+    if (value != null && value in 1..5 && node.has("weight") && name.isNotEmpty() && day != null) {
+        val id = node.opt("id")?.toString() ?: "$name|$value|$day|${out.size}"
+        out[id] = Mark(name, value, node.optInt("weight", 1).coerceAtLeast(1), day)
+        return
+    }
+    node.keys().forEach { marks(node.opt(it), name, day, out) }
+}
+
+/** Добавляет оценки, которых ещё нет: уже пришедшие из уведомлений не повторяются. */
+private fun addMarks(c: Context, found: Collection<Mark>): Int {
+    val store = ScheduleStore(c)
+    val subjects = store.loadLessons().map { it.subject }.distinct()
+    val zone = ZoneId.systemDefault()
+    val free = store.grades().mapValues { it.value.toMutableList() }
+    var added = 0
+    found.forEach { m ->
+        val subject = SubjectMatch.resolve(m.subject, subjects)
+        val list = free[subject]
+        val same = list?.indexOfFirst {
+            it.value == m.value && it.time > 0 &&
+                abs(ChronoUnit.DAYS.between(Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate(), m.date)) <= 3
+        } ?: -1
+        if (same >= 0) {
+            list?.removeAt(same) // эта оценка уже есть
+        } else {
+            store.addGrade(subject, m.value, m.weight, m.date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
+            added++
+        }
+    }
+    return added
+}
+
+/** Добавляет новые задания и оценки и возвращает сообщение для человека. */
 private fun take(c: Context, raw: String): String {
     val pages = try {
         JSONArray(JSONTokener(raw).nextValue() as String)
@@ -113,6 +166,7 @@ private fun take(c: Context, raw: String): String {
     if (pages.length() == 0) return "Пока нечего забирать. Откройте домашние задания, подождите и нажмите «Обновить»."
     val found = mutableListOf<Found>()
     val shapes = mutableListOf<String>()
+    val grades = mutableMapOf<String, Mark>()
     for (i in 0 until pages.length()) {
         val page = pages.getJSONObject(i)
         val body = try {
@@ -120,7 +174,10 @@ private fun take(c: Context, raw: String): String {
         } catch (e: Exception) {
             null
         }
-        collect(body, found)
+        if (page.getString("u").contains("homework", true) || page.getString("u").contains("eventcalendar", true)) {
+            collect(body, found)
+        }
+        marks(body, "", null, grades)
         // только названия полей, без данных: чтобы поправить разбор, если формат другой
         var sample: Any? = body
         if (sample is JSONObject) sample = sample.opt("payload") ?: sample.opt("response") ?: sample
@@ -128,7 +185,10 @@ private fun take(c: Context, raw: String): String {
         shapes.add(Uri.parse(page.getString("u")).path.orEmpty() + ": " +
             ((sample as? JSONObject)?.keys()?.asSequence()?.joinToString() ?: "пусто"))
     }
-    if (found.isEmpty()) return "Задания не распознаны. Пришлите снимок этого текста:\n" + shapes.distinct().joinToString("\n")
+    val newMarks = addMarks(c, grades.values)
+    val marksText = if (grades.isEmpty()) "" else "Новых оценок: $newMarks. "
+    if (found.isEmpty() && grades.isNotEmpty()) return marksText
+    if (found.isEmpty()) return "Задания и оценки не распознаны. Пришлите снимок этого текста:\n" + shapes.distinct().joinToString("\n")
     val store = HomeworkStore(c)
     val tasks = store.load().toMutableList()
     val format = DateTimeFormatter.ofPattern("dd.MM.yyyy")
@@ -142,13 +202,30 @@ private fun take(c: Context, raw: String): String {
         }
     }
     store.save(tasks)
-    return if (added == 0) "Новых заданий нет." else "Добавлено заданий: $added"
+    return marksText + if (added == 0) "Новых заданий нет." else "Добавлено заданий: $added"
 }
 
 @Composable
 fun DiaryDialog(onClose: () -> Unit) {
     var web by remember { mutableStateOf<WebView?>(null) }
-    var message by remember { mutableStateOf("Войдите и откройте домашние задания, потом нажмите «Забрать».") }
+    var message by remember { mutableStateOf("Войдите и откройте домашние задания или оценки: они добавятся сами.") }
+
+    // задания забираются сами, как только страница их загрузила
+    LaunchedEffect(Unit) {
+        var last = ""
+        while (true) {
+            delay(2000)
+            val view = web ?: continue
+            if (!Uri.parse(view.url.orEmpty()).host.orEmpty().endsWith("mosreg.ru")) continue
+            view.evaluateJavascript("JSON.stringify(window.__hw || [])") { raw ->
+                // "[]" в кавычках значит, что пока ничего не поймано
+                if (raw != last && raw != "\"[]\"" && raw != "null") {
+                    last = raw
+                    message = take(view.context, raw)
+                }
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = { web?.let { if (it.canGoBack()) it.goBack() else onClose() } ?: onClose() },

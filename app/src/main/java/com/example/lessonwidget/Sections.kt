@@ -61,7 +61,24 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
             }
         }
         Box(Modifier.weight(1f)) {
-            if (part == 0) GradesScreen(store, lessons) else HomeworkScreen(lessons)
+            if (part == 0) {
+                var diary by remember { mutableStateOf(false) }
+                var reload by remember { mutableIntStateOf(0) }
+                if (diary) DiaryDialog {
+                    diary = false
+                    reload++
+                }
+                Column {
+                    Button(
+                        onClick = { diary = true },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    ) { Text("📥 Оценки из дневника") }
+                    // после загрузки экран перечитывает оценки
+                    Box(Modifier.weight(1f)) { key(reload) { GradesScreen(store, lessons) } }
+                }
+            } else {
+                HomeworkScreen(lessons)
+            }
         }
     }
 }
