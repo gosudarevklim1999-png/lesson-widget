@@ -37,18 +37,18 @@ import java.net.URL
 data class Book(val id: Long, val name: String, val offset: Int, val english: Boolean)
 
 /** mark: 0 нет, 1 сейчас проходим, 2 скоро КР. */
-data class Topic(
+data class BookTopic(
     val id: Long, val book: Long, val title: String, val from: Int, val to: Int,
     val text: String, val mark: Int = 0, val date: String = ""
 )
 
 object Textbooks {
     val books = mutableStateListOf<Book>()
-    val topics = mutableStateListOf<Topic>()
+    val topics = mutableStateListOf<BookTopic>()
     var status by mutableStateOf("")
     var busy by mutableStateOf(false)
     /** Тема, по которой сейчас идёт разговор. */
-    var study: Topic? = null
+    var study: BookTopic? = null
 
     private var loaded = false
     private val main = Handler(Looper.getMainLooper())
@@ -68,7 +68,7 @@ object Textbooks {
             }
             val t = JSONArray(prefs(c).getString("topics", "[]"))
             for (i in 0 until t.length()) t.getJSONObject(i).let {
-                topics.add(Topic(it.getLong("id"), it.getLong("book"), it.getString("title"), it.getInt("from"),
+                topics.add(BookTopic(it.getLong("id"), it.getLong("book"), it.getString("title"), it.getInt("from"),
                     it.getInt("to"), it.getString("text"), it.optInt("mark"), it.optString("date")))
             }
         } catch (e: Exception) {
@@ -93,7 +93,7 @@ object Textbooks {
         save(c)
     }
 
-    fun update(c: Context, topic: Topic) {
+    fun update(c: Context, topic: BookTopic) {
         val i = topics.indexOfFirst { it.id == topic.id }
         if (i >= 0) topics[i] = topic
         save(c)
@@ -106,7 +106,7 @@ object Textbooks {
         save(c)
     }
 
-    fun delete(c: Context, topic: Topic) {
+    fun delete(c: Context, topic: BookTopic) {
         topics.removeAll { it.id == topic.id }
         save(c)
     }
@@ -198,7 +198,7 @@ object Textbooks {
                 busy = false
                 status = error
                 if (error.isEmpty() && books.any { it.id == book.id }) {
-                    topics.add(Topic(System.currentTimeMillis(), book.id, title, from, to, text))
+                    topics.add(BookTopic(System.currentTimeMillis(), book.id, title, from, to, text))
                     save(app)
                 }
             }
@@ -208,7 +208,7 @@ object Textbooks {
     /** Добавка к инструкции помощника: что проходим и текст выбранной темы. */
     fun prompt(c: Context): String {
         load(c)
-        fun name(t: Topic) = "${books.firstOrNull { it.id == t.book }?.name.orEmpty()}: ${t.title}"
+        fun name(t: BookTopic) = "${books.firstOrNull { it.id == t.book }?.name.orEmpty()}: ${t.title}"
         val now = topics.filter { it.mark == 1 }.joinToString("; ") { name(it) }
         val tests = topics.filter { it.mark == 2 }.joinToString("; ") { name(it) + " " + it.date }
         var s = ""
@@ -238,7 +238,7 @@ fun TextbookDialog(onClose: () -> Unit) {
             name = ""
         }
     }
-    fun talk(topic: Topic, question: String) {
+    fun talk(topic: BookTopic, question: String) {
         MascotAi.reset()
         Textbooks.study = topic
         chat = question
@@ -289,7 +289,7 @@ private fun NumberField(value: String, label: String, modifier: Modifier, onChan
 }
 
 @Composable
-private fun BookCard(book: Book, talk: (Topic, String) -> Unit) {
+private fun BookCard(book: Book, talk: (BookTopic, String) -> Unit) {
     val ctx = LocalContext.current
     var title by remember { mutableStateOf("") }
     var from by remember { mutableStateOf("") }
@@ -335,7 +335,7 @@ private fun BookCard(book: Book, talk: (Topic, String) -> Unit) {
 }
 
 @Composable
-private fun TopicCard(topic: Topic, talk: (Topic, String) -> Unit) {
+private fun TopicCard(topic: BookTopic, talk: (BookTopic, String) -> Unit) {
     val ctx = LocalContext.current
     var edit by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(Color(0xFF24344D)).padding(10.dp)) {
