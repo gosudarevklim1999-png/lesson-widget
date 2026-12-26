@@ -2,4 +2,6 @@
     <string name="app_name">Lesson Widget</string>
     <string name="widget_description">Текущий и следующий урок на рабочем столе</string>
     <string name="widget_day_description">День целиком: кольцо времени и список уроков</string>
+    <string name="widget_bag_description">Что собрать в рюкзак, с галочками</string>
+    <string name="widget_avatar_description">Ваш аватар на рабочем столе</string>
 </resources>

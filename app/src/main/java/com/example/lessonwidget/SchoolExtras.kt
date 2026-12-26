@@ -296,10 +296,12 @@ object Pack {
         val limit = LocalDate.now().minusDays(14).toString()
         prefs(ctx).all.keys.filter { it.startsWith("c_") && it.substring(2) < limit }.forEach { e.remove(it) }
         e.apply()
+        BagWidgetProvider.refreshAll(ctx)
     }
 
     fun clear(ctx: Context, date: LocalDate) {
         prefs(ctx).edit().remove("c_$date").apply()
+        BagWidgetProvider.refreshAll(ctx)
     }
 
     /** Что собрать на день: учебники по предметам и пометки «что взять». Пары «ключ, подпись». */
