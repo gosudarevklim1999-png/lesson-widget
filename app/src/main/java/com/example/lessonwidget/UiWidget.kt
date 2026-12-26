@@ -536,6 +536,20 @@ private fun WidgetBody(store: ScheduleStore, lessons: List<Lesson>, accent: Int)
                         refresh()
                     }
                     Text("Смайлик", fontSize = 12.sp)
+                    var own by remember(sbj) { mutableStateOf("") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = own, onValueChange = { own = it.take(16) },
+                            label = { Text("Свой смайлик с клавиатуры") },
+                            singleLine = true, modifier = Modifier.weight(1f)
+                        )
+                        TextButton(enabled = own.isNotBlank(), onClick = {
+                            store.setSubjectEmoji(sbj, own.trim())
+                            emojis = store.subjectEmojis()
+                            own = ""
+                            refresh()
+                        }) { Text("OK") }
+                    }
                     EmojiGrid(selected = emojis[sbj]) { e ->
                         store.setSubjectEmoji(sbj, e)
                         emojis = store.subjectEmojis()
