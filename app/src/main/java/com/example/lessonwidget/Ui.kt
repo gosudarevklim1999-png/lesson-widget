@@ -482,7 +482,8 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                     Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(top, bottom)))
                         .onSizeChanged { rootSize = it }
-                        .drawBehind { if (backdrop != null) drawContext.canvas.nativeCanvas.drawBitmap(backdrop, 0f, 0f, null) }
+                        .drawBehind { if (backdrop != null) drawContext.canvas.nativeCanvas.drawBitmap(backdrop, 0f, 0f, null)
+                            drawRect(Color.Black.copy(alpha = Eco.dim)) }
                 ) {
                     if (snow && !Eco.on) SeasonOverlay(blurMod)
                     if (snow && !Eco.on && drifts && winter) {
@@ -963,7 +964,7 @@ fun SettingsScreen(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(store.exportJson().toByteArray()) }
+            ctx.contentResolver.openOutputStream(uri)?.use { it.write(Backup.export(ctx).toByteArray()) }
             Toast.makeText(ctx, "Файл сохранён", Toast.LENGTH_SHORT).show()
         }
     }
@@ -972,7 +973,10 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            if (text != null && store.importJson(text)) {
+            if (text != null && Backup.isFull(text)) {
+                if (Backup.restore(ctx, text)) Backup.restart(ctx)
+                else Toast.makeText(ctx, "Копия повреждена", Toast.LENGTH_LONG).show()
+            } else if (text != null && store.importJson(text)) {
                 onImported()
                 Toast.makeText(ctx, "Расписание загружено", Toast.LENGTH_SHORT).show()
             } else {
@@ -1015,6 +1019,8 @@ fun SettingsScreen(
                         Text("Экономия батареи (без снега и гуляющего аватара)", Modifier.weight(1f))
                         Switch(checked = Eco.on, onCheckedChange = { Eco.set(ctx, it) })
                     }
+                    Text("Затемнение фона: ${(Eco.dim * 100).toInt()}%")
+                    Slider(value = Eco.dim, onValueChange = { Eco.setDim(ctx, it) }, valueRange = 0f..0.7f)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Падающий снег на фоне", Modifier.weight(1f))
                         Switch(checked = snow, onCheckedChange = onSnow)
@@ -1080,7 +1086,7 @@ fun SettingsScreen(
             GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Резервная копия", fontWeight = FontWeight.SemiBold)
-                    Text("Сохрани расписание и оформление в JSON-файл или загрузи его обратно.",
+                    Text("Все данные и настройки в одном файле. Ключ помощника, PDF и фото не входят. Импорт копии заменяет то, что сейчас в приложении.",
                         color = Color.White.copy(alpha = 0.7f))
                     Button(onClick = { exportLauncher.launch("lessonwidget-backup.json") },
                         modifier = Modifier.fillMaxWidth()) { Text("Экспорт") }
