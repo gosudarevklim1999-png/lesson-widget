@@ -625,6 +625,7 @@ fun ScheduleScreen(
     if (showMore) MoreDialog { showMore = false }
 
     Column(Modifier.fillMaxSize()) {
+        TeacherNow()
         // Компактная шапка: заголовок и помощник в одной тонкой строке
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
