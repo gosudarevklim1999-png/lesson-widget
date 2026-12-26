@@ -854,7 +854,6 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Цвета", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(
             "Главный цвет красит кнопки, вкладки, переключатели и сам виджет " +
                 "(если не включён свой цвет для каждого урока).",

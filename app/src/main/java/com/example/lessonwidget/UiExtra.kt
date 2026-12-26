@@ -180,8 +180,6 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Оценки", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-
         // сверху уроки: нажми на урок, чтобы увидеть оценки по нему
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {

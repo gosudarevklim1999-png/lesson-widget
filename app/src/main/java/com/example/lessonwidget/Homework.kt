@@ -97,8 +97,6 @@ fun HomeworkScreen(lessons: List<Lesson>) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Домашние задания", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-
         item {
             GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
