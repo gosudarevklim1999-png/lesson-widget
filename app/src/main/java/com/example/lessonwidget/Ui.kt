@@ -28,6 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
@@ -418,7 +420,9 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     val ctx = LocalContext.current
     val store = remember { ScheduleStore(ctx).also { it.touchVisit() } }
     var lessons by remember { mutableStateOf(store.loadLessons()) }
-    var tab by remember { mutableIntStateOf(MainActivity.openTab.also { MainActivity.openTab = 0 }) }
+    val asked = remember { MainActivity.openTab.also { MainActivity.openTab = 0 } }
+    val studyStart = if (asked == 3) 1 else 0
+    var tab by remember { mutableIntStateOf(if (asked == 3) 1 else 0) }
     var bg by remember { mutableIntStateOf(store.bgTheme.coerceIn(0, BG_THEMES.lastIndex)) }
     var snow by remember { mutableStateOf(store.snow) }
     var drifts by remember { mutableStateOf(store.drifts) }
@@ -443,10 +447,9 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     val accentColor = uiAccent(accent)
     val tabs = listOf(
         "Расписание" to Icons.Default.DateRange,
-        "Виджет" to Icons.Default.Widgets,
-        "Оценки" to Icons.Default.Star,
-        "ДЗ" to Icons.Default.Edit,
-        "Цвета" to Icons.Default.Palette,
+        "Учёба" to Icons.Default.School,
+        "Аватар" to Icons.Default.Face,
+        "Оформление" to Icons.Default.Palette,
         "Настройки" to Icons.Default.Settings
     )
     val theme = BG_THEMES[bg]
@@ -535,10 +538,9 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                                         },
                                         onHelper = { showHelper = true }
                                     ) { commit(it) }
-                                    1 -> WidgetScreen(store, lessons, accent)
-                                    2 -> GradesScreen(store, lessons)
-                                    3 -> HomeworkScreen(lessons)
-                                    4 -> ColorsScreen(accent) { c, commitIt ->
+                                    1 -> StudyScreen(store, lessons, studyStart)
+                                    2 -> AvatarScreen()
+                                    3 -> DesignScreen(store, lessons, accent) { c, commitIt ->
                                         accent = c
                                         if (commitIt) {
                                             store.widgetColor = c
@@ -598,6 +600,8 @@ fun ScheduleScreen(
 ) {
     var day by remember { mutableIntStateOf(minOf(LocalDate.now().dayOfWeek.value, 7)) }
     var showAdd by remember { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
+    if (showMore) MoreDialog { showMore = false }
 
     Column(Modifier.fillMaxSize()) {
         // Компактная шапка: заголовок и помощник в одной тонкой строке
@@ -607,6 +611,11 @@ fun ScheduleScreen(
         ) {
             Text("Моё расписание", fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f))
+            TextButton(
+                onClick = { showMore = true },
+                modifier = Modifier.height(36.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            ) { Text("☰ Ещё", fontSize = 14.sp) }
             TextButton(
                 onClick = onHelper,
                 modifier = Modifier.height(36.dp),
@@ -1036,8 +1045,6 @@ fun SettingsScreen(
         }
 
         SettingsSection("📅 Расписание", open == "📅 Расписание", { open = if (open == "📅 Расписание") "" else "📅 Расписание" }) {
-            GlassCard { ScheduleExtrasCard() }
-
             GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Расписание", fontWeight = FontWeight.SemiBold)
@@ -1056,10 +1063,8 @@ fun SettingsScreen(
             GlassCard { QuietCard() }
         }
 
-        SettingsSection("☃️ Аватар, комната и игры", open == "☃️ Аватар, комната и игры", { open = if (open == "☃️ Аватар, комната и игры") "" else "☃️ Аватар, комната и игры" }) {
-            GlassCard { MascotCard() }
-
-            GlassCard { GamesCard() }
+        SettingsSection("🤖 Помощник и голос", open == "🤖 Помощник и голос", { open = if (open == "🤖 Помощник и голос") "" else "🤖 Помощник и голос" }) {
+            GlassCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { MascotAiSettings() } }
         }
 
         SettingsSection("💾 Копия и обновление", open == "💾 Копия и обновление", { open = if (open == "💾 Копия и обновление") "" else "💾 Копия и обновление" }) {
