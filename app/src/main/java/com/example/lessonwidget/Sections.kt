@@ -83,6 +83,7 @@ fun AvatarScreen() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        GlassCard { StreakCard() }
         GlassCard { MascotCard() }
         GlassCard { GamesCard() }
         Spacer(Modifier.height(120.dp))

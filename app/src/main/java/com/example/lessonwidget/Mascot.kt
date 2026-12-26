@@ -240,8 +240,16 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val id = MascotPrefs.id
-    val outfit = Outfit(MascotPrefs.hat, MascotPrefs.glasses, MascotPrefs.backpack)
     val lessonsNow by rememberUpdatedState(lessons)
+    var feeling by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            feeling = Streak.feeling(ctx, lessonsNow, java.time.LocalDateTime.now())
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    // перед контрольной герой надевает очки
+    val outfit = Outfit(MascotPrefs.hat, MascotPrefs.glasses || feeling == "test", MascotPrefs.backpack)
     val onHelperNow by rememberUpdatedState(onHelper)
 
     var bubble by remember { mutableStateOf<String?>(null) }
@@ -415,6 +423,7 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                         asleep -> "sleep"
                         reacting -> reactMood
                         petting -> "happy"
+                        feeling == "pe" -> "happy"
                         else -> "idle"
                     }
 
