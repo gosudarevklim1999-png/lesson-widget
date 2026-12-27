@@ -628,6 +628,8 @@ fun ScheduleScreen(
     var day by remember { mutableIntStateOf(minOf(LocalDate.now().dayOfWeek.value, 7)) }
     var showAdd by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
+    var openSubject by remember { mutableStateOf("") }
+    if (openSubject.isNotEmpty()) SubjectsDialog(openSubject) { openSubject = "" }
     if (showMore) MoreDialog { showMore = false }
 
     Column(Modifier.fillMaxSize()) {
@@ -707,7 +709,7 @@ fun ScheduleScreen(
                                         .background(Color(colors[l.subject] ?: accent))
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f).clickable { openSubject = l.subject }) {
                                     Text(
                                         "${emojiOf(l.subject)}  ${l.subject}",
                                         fontSize = 18.sp, fontWeight = FontWeight.SemiBold

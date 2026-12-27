@@ -114,7 +114,7 @@ private fun Block(title: String, lines: List<String>, empty: String) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             if (lines.isEmpty()) Text(empty, color = Color.White.copy(alpha = 0.7f))
-            lines.take(5).forEach { Text("• $it", maxLines = 2) }
+            lines.take(5).forEach { Expandable("• $it") }
             if (lines.size > 5) Text("и ещё ${lines.size - 5}")
         }
     }

@@ -17,7 +17,7 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 
-private data class TeacherType(val trait: String, val name: String, val plan: String, val plus: String, val avoid: String)
+data class TeacherType(val trait: String, val name: String, val plan: String, val plus: String, val avoid: String)
 
 private val TYPES = listOf(
     TeacherType("Строгий", "Командир", "Всё сдавай вовремя и расти спокойно, шаг за шагом.",
@@ -35,7 +35,7 @@ private val TYPES = listOf(
 )
 private val GRADES_FOR = listOf("Домашку", "Ответы у доски", "Тетрадь", "Контрольные", "Поведение")
 
-private object Teachers {
+object Teachers {
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("teachers", Context.MODE_PRIVATE)
     fun set(c: Context, key: String): Set<String> = prefs(c).getStringSet(key, emptySet()).orEmpty().toSet()
     fun save(c: Context, key: String, value: Set<String>) = prefs(c).edit().putStringSet(key, value).apply()
@@ -154,8 +154,13 @@ fun TeachersDialog(lessons: List<Lesson>, onClose: () -> Unit) {
 }
 
 @Composable
-private fun TeacherEditor(subject: String) {
+fun TeacherEditor(subject: String) {
     val ctx = LocalContext.current
+    var name by remember { mutableStateOf(Teachers.text(ctx, "n_$subject")) }
+    OutlinedTextField(name, {
+        name = it
+        Teachers.save(ctx, "n_$subject", it)
+    }, label = { Text("Фамилия, имя, отчество") }, modifier = Modifier.fillMaxWidth())
     var traits by remember { mutableStateOf(Teachers.set(ctx, "t_$subject")) }
     var wants by remember { mutableStateOf(Teachers.set(ctx, "g_$subject")) }
 

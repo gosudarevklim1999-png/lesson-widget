@@ -59,6 +59,8 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
     var teachers by remember { mutableStateOf(false) }
     var exams by remember { mutableStateOf(false) }
     var materials by remember { mutableStateOf(false) }
+    var subjects by remember { mutableStateOf(false) }
+    if (subjects) SubjectsDialog("") { subjects = false }
     if (materials) MaterialsDialog(lessons) { materials = false }
     if (exams) ExamsDialog(lessons) { exams = false }
     if (teachers) TeachersDialog(lessons) { teachers = false }
@@ -87,6 +89,7 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
             )
             Tiles(
                 listOf(
+                    Tile("🗂", "Предметы", "Учитель, оценки, домашка", 0xFFD96C9E) { subjects = true },
                     Tile("⭐", "Оценки", "Средний: $average", 0xFFD99A2B) { page = 0 },
                     Tile("📝", "Домашка", if (debts == 0) "Всё сделано" else "Не сделано: $debts", 0xFF3D7BD9) { page = 1 },
                     Tile("📖", "Разборы", "Объяснения и тесты", 0xFF7B5BD6) { materials = true },
