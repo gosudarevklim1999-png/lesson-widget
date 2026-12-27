@@ -96,7 +96,7 @@ class ScheduleStore(context: Context) {
         set(v) = prefs.edit().putInt("bg", v).apply()
 
     var snow: Boolean
-        get() = prefs.getBoolean("snow", true)
+        get() = prefs.getBoolean("snow", false)
         set(v) = prefs.edit().putBoolean("snow", v).apply()
 
     /** Свой цвет виджета для каждого урока. */

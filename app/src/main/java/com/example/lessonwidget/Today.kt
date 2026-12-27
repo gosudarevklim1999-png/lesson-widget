@@ -40,66 +40,6 @@ object Trial {
     }
 }
 
-/** Всё на сегодня в одном окне. */
-@Composable
-fun TodayDialog(onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    val store = remember { ScheduleStore(ctx) }
-    val now = LocalDateTime.now()
-    val minute = now.hour * 60 + now.minute
-    val lessons = remember { store.lessonsOn(LocalDate.now()).sortedBy { it.startMin } }
-    // до полудня собираем на сегодня, потом на завтра
-    val bagDate = if (now.hour < 12) now.toLocalDate() else now.toLocalDate().plusDays(1)
-    val checked = remember { Pack.checked(ctx, bagDate) }
-    val bag = remember { Pack.items(store, bagDate).filter { it.first !in checked } }
-    val homework = remember {
-        val format = DateTimeFormatter.ofPattern("d.M.uuuu")
-        val tomorrow = LocalDate.now().plusDays(1)
-        HomeworkStore(ctx).load().filter { task ->
-            val due = try {
-                LocalDate.parse(task.dueDate.trim(), format)
-            } catch (e: Exception) {
-                null
-            }
-            !task.done && (due == null || !due.isAfter(tomorrow))
-        }
-    }
-    val exams = remember { Exams.load(ctx).take(3) }
-    val next = lessons.firstOrNull { it.endMin > minute }
-
-    @Composable
-    fun part(title: String, lines: List<String>, empty: String) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        if (lines.isEmpty()) Text(empty)
-        lines.take(8).forEach { Text("• $it") }
-        if (lines.size > 8) Text("и ещё ${lines.size - 8}")
-    }
-
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Сегодня") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                part(
-                    "⏰ Ближайший урок",
-                    listOfNotNull(next?.let {
-                        "${it.subject}, ${"%d:%02d".format(it.startMin / 60, it.startMin % 60)}" +
-                            if (it.room.isNotBlank()) ", каб. ${it.room}" else ""
-                    }),
-                    "На сегодня уроков больше нет."
-                )
-                part(
-                    if (now.hour < 12) "🎒 Собрать на сегодня" else "🎒 Собрать на завтра",
-                    bag.map { it.second }, "Всё собрано."
-                )
-                part("📚 Домашка", homework.map { "${it.subject}: ${it.description}" }, "Долгов нет.")
-                part("📝 Контрольные", exams.map { Exams.line(it) }, "Не запланированы.")
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Понятно") } }
-    )
-}
-
 /** Ошибки по темам учебника: помощник спрашивает их снова. */
 object Mistakes {
     private val WRONG = Regex("\\[ОШИБКА:([^\\]]*)\\]")

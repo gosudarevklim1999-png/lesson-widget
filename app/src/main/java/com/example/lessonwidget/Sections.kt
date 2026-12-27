@@ -42,9 +42,38 @@ private fun Switcher(first: String, second: String, selected: Int, onSelect: (In
     }
 }
 
+/** Крупные плитки по две в ряд. */
+@Composable
+private fun Tiles(tiles: List<Pair<String, () -> Unit>>) {
+    tiles.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            pair.forEach { (name, open) ->
+                Box(
+                    Modifier.weight(1f).heightIn(min = 92.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.Black.copy(alpha = 0.5f))
+                        .clickable { open() }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text(name, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Back(title: String, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler { onBack() }
+    TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Text("← $title", fontSize = 18.sp)
+    }
+}
+
 @Composable
 fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
-    var part by rememberSaveable { mutableIntStateOf(start) }
+    // -1 это плитки, 0 оценки, 1 домашка
+    var page by rememberSaveable { mutableIntStateOf(if (start == 1) 1 else -1) }
     var books by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf(false) }
     var teachers by remember { mutableStateOf(false) }
@@ -56,30 +85,32 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
     if (books) TextbookDialog { books = false }
     if (focus) FocusDialog { focus = false }
 
+    if (page == -1) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Учёба", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Tiles(
+                listOf(
+                    "⭐ Оценки" to { page = 0 },
+                    "📝 Домашка" to { page = 1 },
+                    "📖 Разборы" to { materials = true },
+                    "📚 Учебники" to { books = true },
+                    "🎯 Контрольные" to { exams = true },
+                    "👩‍🏫 Учителя" to { teachers = true },
+                    "⏱ Фокус" to { focus = true }
+                )
+            )
+            Spacer(Modifier.height(120.dp))
+        }
+        return
+    }
+
     Column(Modifier.fillMaxSize()) {
-        Switcher("Оценки", "Домашка", part) { part = it }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilledTonalButton(onClick = { books = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Text("📚 Учебники", fontSize = 16.sp)
-            }
-            FilledTonalButton(onClick = { focus = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Text("⏱ Фокус", fontSize = 16.sp)
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilledTonalButton(onClick = { teachers = true }, modifier = Modifier.weight(1f)) {
-                Text("👩‍🏫 Учителя", fontSize = 16.sp)
-            }
-            FilledTonalButton(onClick = { exams = true }, modifier = Modifier.weight(1f)) {
-                Text("📝 КР", fontSize = 16.sp)
-            }
-        }
-        FilledTonalButton(
-            onClick = { materials = true },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-        ) { Text("📖 Разборы и тренировки", fontSize = 16.sp) }
+        Back("Учёба") { page = -1 }
         Box(Modifier.weight(1f)) {
-            if (part == 0) {
+            if (page == 0) {
                 var diary by remember { mutableStateOf(false) }
                 var reload by remember { mutableIntStateOf(0) }
                 if (diary) DiaryDialog {
@@ -87,27 +118,62 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
                     reload++
                 }
                 Column {
-                    Button(
-                        onClick = { diary = true },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    ) { Text("📥 Оценки из дневника") }
                     var confirm by remember { mutableStateOf(false) }
                     val context = androidx.compose.ui.platform.LocalContext.current
-                    TextButton(
-                        onClick = {
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { diary = true }) { Text("📥 Из дневника") }
+                        TextButton(onClick = {
                             if (confirm) {
                                 removeDiaryGrades(context)
                                 reload++
                             }
                             confirm = !confirm
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    ) { Text(if (confirm) "Точно? Потом загрузите оценки заново" else "🧹 Убрать загруженные из дневника") }
+                        }) { Text(if (confirm) "Точно убрать?" else "🧹 Убрать") }
+                    }
                     // после загрузки экран перечитывает оценки
                     Box(Modifier.weight(1f)) { key(reload) { GradesScreen(store, lessons) } }
                 }
             } else {
                 HomeworkScreen(lessons)
+            }
+        }
+    }
+}
+
+@Composable
+fun MoreScreen(
+    store: ScheduleStore, lessons: List<Lesson>, accent: Int, onAccent: (Int, Boolean) -> Unit,
+    settings: @Composable () -> Unit
+) {
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var tour by remember { mutableStateOf(false) }
+    if (tour) TourDialog { tour = false }
+
+    if (page == 0) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Ещё", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Tiles(
+                listOf(
+                    "🙂 Аватар" to { page = 1 },
+                    "🎨 Оформление" to { page = 2 },
+                    "⚙️ Настройки" to { page = 3 },
+                    "🎓 Обучение" to { tour = true }
+                )
+            )
+        }
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Back("Ещё") { page = 0 }
+        Box(Modifier.weight(1f)) {
+            when (page) {
+                1 -> AvatarScreen()
+                2 -> DesignScreen(store, lessons, accent, onAccent)
+                else -> settings()
             }
         }
     }

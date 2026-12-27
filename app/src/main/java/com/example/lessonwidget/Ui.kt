@@ -28,6 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Edit
@@ -422,7 +424,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var lessons by remember { mutableStateOf(store.loadLessons()) }
     val asked = remember { MainActivity.openTab.also { MainActivity.openTab = 0 } }
     val studyStart = if (asked == 3) 1 else 0
-    var tab by remember { mutableIntStateOf(if (asked == 3) 1 else 0) }
+    var tab by remember { mutableIntStateOf(if (asked == 3) 2 else 0) }
     var bg by remember { mutableIntStateOf(store.bgTheme.coerceIn(0, BG_THEMES.lastIndex)) }
     var snow by remember { mutableStateOf(store.snow) }
     var drifts by remember { mutableStateOf(store.drifts) }
@@ -436,10 +438,8 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     remember { MascotPrefs.load(ctx) }
     remember { Eco.load(ctx) }
     remember { Trial.load(ctx) }
-    var askClass by rememberSaveable { mutableStateOf(SchoolClass.get(ctx) == 0) }
-    if (askClass) ClassDialog { askClass = false }
-    var showToday by rememberSaveable { mutableStateOf(Trial.today) }
-    if (showToday) TodayDialog { showToday = false }
+    var showTour by rememberSaveable { mutableStateOf(!Tour.done(ctx)) }
+    if (showTour) TourDialog { showTour = false }
     // раз в полминуты проверяем, не настал ли вечер
     var hour by remember { mutableIntStateOf(java.time.LocalTime.now().hour) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -461,11 +461,10 @@ fun AppRoot(onLogout: () -> Unit = {}) {
 
     val accentColor = uiAccent(accent)
     val tabs = listOf(
+        "Сегодня" to Icons.Default.Home,
         "Расписание" to Icons.Default.DateRange,
         "Учёба" to Icons.Default.School,
-        "Аватар" to Icons.Default.Face,
-        "Оформление" to Icons.Default.Palette,
-        "Настройки" to Icons.Default.Settings
+        "Ещё" to Icons.Default.Menu
     )
     val theme = BG_THEMES[bg]
     val target = if (theme.auto) autoBg(accent) else theme.top to theme.bottom
@@ -548,7 +547,11 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                                 label = "tabs"
                             ) { t ->
                                 when (t) {
-                                    0 -> ScheduleScreen(
+                                    0 -> HomeScreen(
+                                        onStudy = { tab = 2 },
+                                        onSchedule = { tab = 1 }
+                                    ) { showHelper = true }
+                                    1 -> ScheduleScreen(
                                         lessons = lessons,
                                         colors = remember(lessons) { store.subjectColors() },
                                         accent = accent,
@@ -559,16 +562,14 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                                         },
                                         onHelper = { showHelper = true }
                                     ) { commit(it) }
-                                    1 -> StudyScreen(store, lessons, studyStart)
-                                    2 -> AvatarScreen()
-                                    3 -> DesignScreen(store, lessons, accent) { c, commitIt ->
+                                    2 -> StudyScreen(store, lessons, studyStart)
+                                    else -> MoreScreen(store, lessons, accent, { c, commitIt ->
                                         accent = c
                                         if (commitIt) {
                                             store.widgetColor = c
                                             LessonWidgetProvider.refreshAll(ctx)
                                         }
-                                    }
-                                    else -> SettingsScreen(
+                                    }) { SettingsScreen(
                                         store = store,
                                         onLogout = onLogout,
                                         accent = accent,
@@ -594,7 +595,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                                             lessons = store.loadLessons()
                                             LessonWidgetProvider.refreshAll(ctx)
                                         }
-                                    )
+                                    ) }
                                 }
                             }
                         }
@@ -630,8 +631,6 @@ fun ScheduleScreen(
     if (showMore) MoreDialog { showMore = false }
 
     Column(Modifier.fillMaxSize()) {
-        ExamNext()
-        TeacherNow()
         // Компактная шапка: заголовок и помощник в одной тонкой строке
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
@@ -1060,13 +1059,6 @@ fun SettingsScreen(
                         Text("Класс ученика: " + SchoolClass.get(ctx).let { if (it > 0) "$it" else "не выбран" })
                     }
                     Text("Пробные функции", fontWeight = FontWeight.SemiBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Окно «Сегодня» при открытии", Modifier.weight(1f))
-                        Switch(checked = Trial.today, onCheckedChange = { Trial.setToday(ctx, it) })
-                    }
-                    var preview by remember { mutableStateOf(false) }
-                    if (preview) TodayDialog { preview = false }
-                    TextButton(onClick = { preview = true }) { Text("Показать «Сегодня» сейчас") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Помощник повторяет ошибки по учебнику", Modifier.weight(1f))
                         Switch(checked = Trial.mistakes, onCheckedChange = { Trial.setMistakes(ctx, it) })
