@@ -310,7 +310,15 @@ object Pack {
         val notes = store.loadNotes()
         val school = lessons.filter { it.id >= 0 }.map { it.subject }.distinct()
         val out = ArrayList<Pair<String, String>>()
-        school.forEach { s -> out.add("t:$s" to "📚 $s: учебник и тетрадь") }
+        school.forEach { s ->
+            val low = s.lowercase()
+            when {
+                listOf("разговоры о важном", "классный час").any { it in low } -> {}
+                listOf("физкульт", "физ-ра", "физра", "физическая культура").any { it in low } ->
+                    out.add("t:$s" to "👟 $s: спортивная форма")
+                else -> out.add("t:$s" to "📚 $s: учебник и тетрадь")
+            }
+        }
         lessons.map { it.subject }.distinct().forEach { s ->
             val note = notes[s]
             if (!note.isNullOrBlank()) out.add("n:$s" to "🎒 ${DayWidgetProvider.shortSubject(s)}: $note")

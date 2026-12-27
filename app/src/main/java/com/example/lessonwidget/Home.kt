@@ -45,7 +45,11 @@ fun HomeScreen(onStudy: () -> Unit, onSchedule: () -> Unit, onHelper: () -> Unit
     val bagDate = if (now.hour < 12) now.toLocalDate() else now.toLocalDate().plusDays(1)
     val bag = remember(now, reload) {
         val checked = Pack.checked(ctx, bagDate)
-        Pack.items(store, bagDate).filter { it.first !in checked }.map { it.second }
+        val left = Pack.items(store, bagDate).filter { it.first !in checked }.map { it.second }
+        val books = left.filter { it.endsWith(": учебник и тетрадь") }
+        val rest = left - books.toSet()
+        val names = books.joinToString(", ") { it.removePrefix("📚 ").removeSuffix(": учебник и тетрадь") }
+        (if (names.isEmpty()) emptyList() else listOf("Учебники и тетради: $names")) + rest
     }
     val homework = remember(now, reload) {
         val format = DateTimeFormatter.ofPattern("d.M.uuuu")
@@ -81,7 +85,17 @@ fun HomeScreen(onStudy: () -> Unit, onSchedule: () -> Unit, onHelper: () -> Unit
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft(0xFF3D7BD9)).padding(18.dp)) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
-                if (next == null) Text("Уроки на сегодня закончились", fontSize = 18.sp)
+                if (next == null) {
+                    // показываем, когда следующий учебный день
+                    val day = (1L..7L).map { now.toLocalDate().plusDays(it) }
+                        .firstOrNull { store.lessonsOn(it).isNotEmpty() }
+                    val first = day?.let { d -> store.lessonsOn(d).minByOrNull { it.startMin } }
+                    Text("Сегодня уроков больше нет", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    if (day != null && first != null) Text(
+                        (if (day == now.toLocalDate().plusDays(1)) "Завтра" else DAYS[day.dayOfWeek.value - 1]) +
+                            " с %d:%02d, %s".format(first.startMin / 60, first.startMin % 60, first.subject)
+                    )
+                }
                 else {
                     Text(if (next.startMin <= minute) "Сейчас" else "Дальше", fontSize = 13.sp)
                     Text(next.subject, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -90,20 +104,21 @@ fun HomeScreen(onStudy: () -> Unit, onSchedule: () -> Unit, onHelper: () -> Unit
                             if (next.room.isNotBlank()) ", каб. ${next.room}" else ""
                     )
                 }
-                TextButton(onClick = onSchedule) { Text("Всё расписание →", color = Color.White) }
+                TextButton(onClick = onSchedule, contentPadding = PaddingValues(0.dp)) {
+                    Text("Всё расписание →", color = Color.White)
+                }
             }
         }
         TeacherNow()
+        Block("📚 Домашка", homework, "Долгов нет 👍")
+        if (exams.isNotEmpty()) Block("📝 Контрольные", exams, "")
+        Block(if (now.hour < 12) "🎒 Собрать на сегодня" else "🎒 Собрать на завтра", bag, "Всё собрано")
         Tiles(
             listOf(
-                Tile("📥", "Дневник", "Забрать домашку и оценки", 0xFF2E9E6B) { diary = true },
-                Tile("💬", "Помощник", "Спросить о чём угодно", 0xFF7B5BD6) { onHelper() }
+                Tile("📥", "Дневник", "Домашка и оценки", 0xFF2E9E6B) { diary = true },
+                Tile("💬", "Помощник", "Задать вопрос", 0xFF7B5BD6) { onHelper() }
             )
         )
-        Tiles(listOf(Tile("📚", "Учиться", "Разборы, учебники и тесты", 0xFFD99A2B) { onStudy() }))
-        Block("📚 Домашка", homework, "Долгов нет 👍")
-        Block(if (now.hour < 12) "🎒 Собрать на сегодня" else "🎒 Собрать на завтра", bag, "Всё собрано")
-        Block("📝 Контрольные", exams, "Не запланированы")
         Spacer(Modifier.height(120.dp))
     }
 }

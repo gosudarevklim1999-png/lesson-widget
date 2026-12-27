@@ -600,7 +600,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                             }
                         }
                     }
-                    if (!showHelper && !showGreeting && MascotPrefs.enabled && !Eco.on) {
+                    if (tab == 3 && !showHelper && !showGreeting && MascotPrefs.enabled && !Eco.on) {
                         MascotLayer(lessons, barH, liquid) { showHelper = true }
                     }
                     if (night) {
@@ -638,7 +638,7 @@ fun ScheduleScreen(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Моё расписание", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            Text("Расписание", fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 modifier = Modifier.weight(1f))
             TextButton(
                 onClick = { showMore = true },

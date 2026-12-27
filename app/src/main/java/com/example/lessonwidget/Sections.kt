@@ -82,7 +82,7 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
             Stats(
                 listOf(
                     average to "средний балл",
-                    "$debts" to "заданий не сделано",
+                    "$debts" to "долгов",
                     (exam?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), it.date).toString() } ?: "—") to
                         "дней до КР"
                 )
@@ -96,7 +96,7 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
                     Tile("📚", "Учебники", "Свои PDF и вопросы", 0xFF2E9E6B) { books = true },
                     Tile("🎯", "Контрольные", exam?.let { Exams.line(it) } ?: "Не запланированы", 0xFFD9534F) { exams = true },
                     Tile("👩‍🏫", "Учителя", "Советы перед уроком", 0xFF2A9DAE) { teachers = true },
-                    Tile("⏱", "Фокус", "Делать уроки без отвлечений", 0xFF5C6B8A) { focus = true }
+                    Tile("⏰", "Фокус", "Делать уроки без отвлечений", 0xFF5C6B8A) { focus = true }
                 )
             )
             Spacer(Modifier.height(120.dp))

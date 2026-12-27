@@ -41,7 +41,7 @@ fun Tiles(tiles: List<Tile>) {
                     Text(tile.icon, fontSize = 28.sp)
                     Text(tile.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    Text(tile.note, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 2,
+                    Text(tile.note, fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -57,7 +57,7 @@ fun Stats(items: List<Pair<String, String>>) {
             items.forEach { (value, label) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(value, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text(label, fontSize = 13.sp, textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f))
+                    Text(label, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f))
                 }
             }
         }
