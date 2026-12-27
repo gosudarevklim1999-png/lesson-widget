@@ -435,6 +435,9 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var barH by remember { mutableIntStateOf(0) }
     remember { MascotPrefs.load(ctx) }
     remember { Eco.load(ctx) }
+    remember { Trial.load(ctx) }
+    var showToday by rememberSaveable { mutableStateOf(Trial.today) }
+    if (showToday) TodayDialog { showToday = false }
     // раз в полминуты проверяем, не настал ли вечер
     var hour by remember { mutableIntStateOf(java.time.LocalTime.now().hour) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -1049,6 +1052,18 @@ fun SettingsScreen(
                     }
                     Text("Затемнение фона: ${(Eco.dim * 100).toInt()}%")
                     Slider(value = Eco.dim, onValueChange = { Eco.setDim(ctx, it) }, valueRange = 0f..0.7f)
+                    Text("Пробные функции", fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Окно «Сегодня» при открытии", Modifier.weight(1f))
+                        Switch(checked = Trial.today, onCheckedChange = { Trial.setToday(ctx, it) })
+                    }
+                    var preview by remember { mutableStateOf(false) }
+                    if (preview) TodayDialog { preview = false }
+                    TextButton(onClick = { preview = true }) { Text("Показать «Сегодня» сейчас") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Помощник повторяет ошибки по учебнику", Modifier.weight(1f))
+                        Switch(checked = Trial.mistakes, onCheckedChange = { Trial.setMistakes(ctx, it) })
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Падающий снег на фоне", Modifier.weight(1f))
                         Switch(checked = snow, onCheckedChange = onSnow)

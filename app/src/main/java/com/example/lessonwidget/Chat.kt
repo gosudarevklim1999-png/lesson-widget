@@ -101,7 +101,7 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
         waiting = true
         MascotAi.ask(ctx, q, ScheduleStore(ctx).loadLessonsEffective(), hero) { result ->
             waiting = false
-            val answer = result.getOrElse { it.message ?: "Не получилось ответить." }
+            val answer = Mistakes.handle(ctx, result.getOrElse { it.message ?: "Не получилось ответить." })
             ChatLog.add(ctx, false, answer)
             if (aloud && result.isSuccess) speaker.speak(answer)
         }
