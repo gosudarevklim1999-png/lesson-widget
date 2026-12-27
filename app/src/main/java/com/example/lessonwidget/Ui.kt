@@ -436,6 +436,8 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     remember { MascotPrefs.load(ctx) }
     remember { Eco.load(ctx) }
     remember { Trial.load(ctx) }
+    var askClass by rememberSaveable { mutableStateOf(SchoolClass.get(ctx) == 0) }
+    if (askClass) ClassDialog { askClass = false }
     var showToday by rememberSaveable { mutableStateOf(Trial.today) }
     if (showToday) TodayDialog { showToday = false }
     // раз в полминуты проверяем, не настал ли вечер
@@ -1052,6 +1054,11 @@ fun SettingsScreen(
                     }
                     Text("Затемнение фона: ${(Eco.dim * 100).toInt()}%")
                     Slider(value = Eco.dim, onValueChange = { Eco.setDim(ctx, it) }, valueRange = 0f..0.7f)
+                    var changeClass by remember { mutableStateOf(false) }
+                    if (changeClass) ClassDialog { changeClass = false }
+                    TextButton(onClick = { changeClass = true }) {
+                        Text("Класс ученика: " + SchoolClass.get(ctx).let { if (it > 0) "$it" else "не выбран" })
+                    }
                     Text("Пробные функции", fontWeight = FontWeight.SemiBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Окно «Сегодня» при открытии", Modifier.weight(1f))

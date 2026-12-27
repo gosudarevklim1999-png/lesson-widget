@@ -266,6 +266,8 @@ fun TextbookDialog(onClose: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var english by remember { mutableStateOf(false) }
     var chat by remember { mutableStateOf<String?>(null) }
+    var library by remember { mutableStateOf(false) }
+    if (library) LibraryDialog { library = false }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             Textbooks.addBook(ctx, uri, name.trim(), english)
@@ -299,6 +301,7 @@ fun TextbookDialog(onClose: () -> Unit) {
                 if (Textbooks.recognizing) OutlinedButton(onClick = { Textbooks.cancel() }) { Text("Отменить распознавание") }
                 Text("Распознанный текст темы отправляется сервису помощника.", fontSize = 12.sp)
 
+                Button(onClick = { library = true }) { Text("🏛 Библиотека «Моей школы»") }
                 Textbooks.books.forEach { book -> key(book.id) { BookCard(book, ::talk) } }
 
                 HorizontalDivider()

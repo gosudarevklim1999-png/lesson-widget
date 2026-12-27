@@ -69,7 +69,8 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var subject by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
-    var grade by remember { mutableStateOf("6") }
+    var grade by remember { mutableStateOf(SchoolClass.get(ctx).let { if (it > 0) "$it" else "6" }) }
+    var topics by remember { mutableStateOf(emptyList<String>()) }
     var title by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
     var test by remember { mutableStateOf(emptyList<Question>()) }
@@ -122,15 +123,38 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                 } else {
                     lessons.map { it.subject }.distinct().sorted().chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { s -> FilterChip(subject == s, { subject = s }, label = { Text(s) }) }
+                            pair.forEach { s -> FilterChip(subject == s, { subject = s; topics = emptyList() }, label = { Text(s) }) }
                         }
                     }
                     OutlinedTextField(subject, { subject = it }, label = { Text("Предмет") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(grade, { grade = it.take(2) }, label = { Text("Класс") }, singleLine = true)
+                    OutlinedTextField(grade, {
+                        grade = it.take(2)
+                        grade.toIntOrNull()?.takeIf { n -> n in 1..11 }?.let { n -> SchoolClass.set(ctx, n) }
+                    }, label = { Text("Класс") }, singleLine = true)
                     OutlinedTextField(topic, { topic = it },
                         label = { Text(if (literature) "Произведение и автор" else "Тема") },
                         modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(
+                        enabled = subject.isNotBlank() && !waiting,
+                        onClick = {
+                            waiting = true
+                            topics = emptyList()
+                            val asked = subject
+                            MascotAi.material(ctx, "Класс: $grade. Предмет: $asked. Перечисли 12 главных тем года " +
+                                "по федеральной программе. Только названия, каждое с новой строки, без номеров.") { result ->
+                                waiting = false
+                                result.onSuccess { answer ->
+                                    if (subject == asked) topics = answer.lines()
+                                        .map { it.trim().trimStart('-', '•', ' ') }
+                                        .filter { it.length in 3..80 }.take(15)
+                                }.onFailure { text = it.message ?: "Не получилось." }
+                            }
+                        }
+                    ) { Text("Показать темы") }
+                    topics.forEach { name ->
+                        FilterChip(topic == name, { topic = name }, label = { Text(name) })
+                    }
                     val ready = subject.isNotBlank() && topic.isNotBlank() && !waiting
                     (if (literature) LITERATURE else COMMON).chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
