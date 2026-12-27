@@ -79,12 +79,12 @@ fun HomeScreen(onStudy: () -> Unit, onSchedule: () -> Unit, onHelper: () -> Unit
                 color = Color.White.copy(alpha = 0.7f)
             )
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(soft(0xFF3D7BD9)).padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft(0xFF3D7BD9)).padding(18.dp)) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 if (next == null) Text("Уроки на сегодня закончились", fontSize = 18.sp)
                 else {
                     Text(if (next.startMin <= minute) "Сейчас" else "Дальше", fontSize = 13.sp)
-                    Text(next.subject, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(next.subject, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "%d:%02d".format(next.startMin / 60, next.startMin % 60) +
                             if (next.room.isNotBlank()) ", каб. ${next.room}" else ""
@@ -159,7 +159,7 @@ fun TourDialog(onClose: () -> Unit) {
                 Text(pages[page].second)
                 if (page == 1) OutlinedButton(onClick = { pickClass = true }) { Text("Выбрать класс") }
                 if (page == 2) OutlinedButton(onClick = { diary = true }) { Text("Войти в дневник") }
-                Text("${page + 1} из ${pages.size}", fontSize = 12.sp)
+                Text("${page + 1} из ${pages.size}", fontSize = 13.sp)
             }
         },
         confirmButton = {

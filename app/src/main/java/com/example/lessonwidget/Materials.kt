@@ -103,7 +103,7 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row {
-                    Text("📖 Разборы", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("📖 Разборы", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     TextButton(onClick = { favorites = !favorites }) { Text(if (favorites) "Новый" else "⭐ Избранное") }
                     TextButton(onClick = onClose) { Text("✕") }
                 }

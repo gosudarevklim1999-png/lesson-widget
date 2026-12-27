@@ -180,7 +180,7 @@ fun HomeworkScreen(lessons: List<Lesson>) {
                     Text(
                         Emojis.auto(task.subject) + "  " + task.subject,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
+                        fontSize = 18.sp
                     )
                     Text(
                         task.description,
@@ -188,7 +188,7 @@ fun HomeworkScreen(lessons: List<Lesson>) {
                         color = Color.White.copy(alpha = if (task.done) 0.5f else 1f)
                     )
                     if (task.dueDate.isNotBlank()) {
-                        Text("Срок: ${task.dueDate}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                        Text("Срок: ${task.dueDate}", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {

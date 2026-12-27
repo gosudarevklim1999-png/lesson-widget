@@ -111,7 +111,7 @@ fun TeacherNow() {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (next != null) {
                 Text("${next.subject}: ${Teachers.title(ctx, next.subject)}", fontWeight = FontWeight.Bold)
-                Text(Teachers.advice(ctx, next.subject), fontSize = 14.sp)
+                Text(Teachers.advice(ctx, next.subject), fontSize = 16.sp)
             }
             if (ended != null) {
                 Text("Урок «${ended.subject}» закончился. Как прошёл?")

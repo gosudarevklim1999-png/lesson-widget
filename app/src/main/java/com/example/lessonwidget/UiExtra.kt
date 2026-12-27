@@ -115,19 +115,19 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
                 Text("Чтение уведомлений включено ✓", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
                 if (today.isEmpty()) {
                     Text("Новых оценок сегодня нет. Они появятся здесь сами, когда придёт «Новая оценка».",
-                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
                 }
             } else {
                 Text(
                     "Включи доступ к уведомлениям, и новые оценки будут появляться здесь сами вместе с предметом. " +
                         "Приложение разбирает только уведомления «Новая оценка», остальные сразу игнорирует.",
-                    fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f)
+                    fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f)
                 )
                 if (NotifWatch.granted(LocalContext.current)) {
                     Text(
                         "Доступ выдан, но система отключила службу. Выключи доступ и включи снова " +
                             "или перезапусти телефон.",
-                        fontSize = 12.sp, color = Color(0xFFFFB74D)
+                        fontSize = 13.sp, color = Color(0xFFFFB74D)
                     )
                 }
                 Button(onClick = onOpenSettings) { Text("Включить чтение уведомлений") }
@@ -263,7 +263,7 @@ private fun BadgeCard(a: Achievement, modifier: Modifier) {
     GlassCard(modifier) {
         Column(Modifier.alpha(if (a.unlocked) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(a.emoji, fontSize = 28.sp)
-            Text(a.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(a.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(a.hint, fontSize = 11.sp, color = Color.White.copy(alpha = 0.75f))
             Text(
                 if (a.unlocked) "✓ получено · +${a.xp} XP" else "${a.progress} · +${a.xp} XP",
@@ -298,12 +298,12 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                         Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("${lv.level}", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                        Text("${lv.level}", fontSize = 28.sp, fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(lv.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(lv.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("Уровень ${lv.level} · ${lv.total} XP", color = Color.White.copy(alpha = 0.8f))
                     }
                 }
@@ -311,7 +311,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                     progress = { lv.into.toFloat() / lv.need },
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
                 )
-                Text("До следующего уровня: ${lv.need - lv.into} XP", fontSize = 12.sp,
+                Text("До следующего уровня: ${lv.need - lv.into} XP", fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.8f))
                 Text(
                     "Оценки +$gradesXp · Значки +$badgesXp · Дни в приложении +$visitXp (заходов: ${visits.days}, " +
@@ -328,7 +328,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                     Text("За последние 7 дней новых оценок из «Моей школы» ещё не было.",
                         fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f))
                 } else {
-                    Text("${week.count} ${gradesWord(week.count)}", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("${week.count} ${gradesWord(week.count)}", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     week.avg?.let { Text("Средний балл: ${GradeMath.text(it)}") }
                     Text("Пятёрок: ${week.fives}")
                     val bs = week.bestSubject
@@ -386,14 +386,14 @@ private fun SubjectGrades(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(store.emojiFor(subject) + "  " + subject, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(store.emojiFor(subject) + "  " + subject, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (avg == null) {
                     Text("Оценок по предмету пока нет")
                 } else {
-                    Text("Средний балл: ${GradeMath.text(avg)}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Средний балл: ${GradeMath.text(avg)}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Вероятная оценка за триместр: $cur", color = Color.White.copy(alpha = 0.85f))
                     Text("Правила округления в школе могут отличаться.", fontSize = 11.sp,
                         color = Color.White.copy(alpha = 0.6f))
@@ -435,7 +435,7 @@ private fun SubjectGrades(
                 Column(Modifier.weight(1f)) {
                     Text("Строгое округление", fontWeight = FontWeight.SemiBold)
                     Text("Округлять вверх от 0,6, а не от 0,5. Проверь правило своей школы.",
-                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
                 }
                 Switch(checked = strict, onCheckedChange = onStrict)
             }
@@ -570,7 +570,7 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Помощник", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Помощник", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = onClose) { Text("Закрыть") }
         }
         LazyColumn(

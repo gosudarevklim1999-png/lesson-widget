@@ -102,7 +102,7 @@ fun AuthorChoice(subject: String, onChange: () -> Unit) {
         onChange()
     }
 
-    Text("Учебник по предмету «$subject»", fontSize = 14.sp)
+    Text("Учебник по предмету «$subject»", fontSize = 16.sp)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Authors.suggestions(subject).forEach { name ->
             FilterChip(author == name, { pick(if (author == name) "" else name) }, label = { Text(name) })
@@ -121,7 +121,7 @@ fun AuthorChoice(subject: String, onChange: () -> Unit) {
                 part = i
                 Authors.setPart(ctx, subject, i)
                 onChange()
-            }, label = { Text(name, fontSize = 12.sp) })
+            }, label = { Text(name, fontSize = 13.sp) })
         }
     }
 }

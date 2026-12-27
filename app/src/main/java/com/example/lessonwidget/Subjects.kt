@@ -32,7 +32,7 @@ fun Expandable(text: String) {
             text, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!full) cut = it.hasVisualOverflow }
         )
-        if (cut || full) Text(if (full) "Свернуть" else "Показать полностью…", fontSize = 12.sp, color = Color(0xFF8CC8FF))
+        if (cut || full) Text(if (full) "Свернуть" else "Показать полностью…", fontSize = 13.sp, color = Color(0xFF8CC8FF))
     }
 }
 
@@ -66,19 +66,19 @@ fun SubjectsDialog(start: String, onClose: () -> Unit) {
             ) {
                 TextButton(onClick = { back() }) { Text("← Назад", fontSize = 16.sp) }
                 if (subject.isEmpty()) {
-                    Text("Предметы", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("Предметы", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     if (subjects.isEmpty()) Text("Добавьте уроки в расписание.")
                     subjects.forEach { name ->
                         val debts = homework.count { it.subject == name && !it.done }
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF24344D))
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF24344D))
                                 .clickable { subject = name }.padding(16.dp)
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                if (debts > 0) Text("Заданий не сделано: $debts", fontSize = 12.sp)
+                                if (debts > 0) Text("Заданий не сделано: $debts", fontSize = 13.sp)
                             }
-                            Text(average(name), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(average(name), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 } else key(subject) { SubjectPage(subject, grades[subject].orEmpty(), average(subject), homework) }
@@ -91,15 +91,15 @@ fun SubjectsDialog(start: String, onClose: () -> Unit) {
 private fun SubjectPage(subject: String, grades: List<Grade>, average: String, homework: List<HomeworkTask>) {
     val ctx = LocalContext.current
     var edit by remember { mutableStateOf(false) }
-    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF24344D)).padding(14.dp)
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF24344D)).padding(14.dp)
 
-    Text(subject, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+    Text(subject, fontSize = 28.sp, fontWeight = FontWeight.Bold)
 
     Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("👩‍🏫 Учитель", fontWeight = FontWeight.Bold)
         if (edit) TeacherEditor(subject)
         else {
-            Text(Teachers.text(ctx, "n_$subject").ifBlank { "Имя не указано" }, fontSize = 17.sp)
+            Text(Teachers.text(ctx, "n_$subject").ifBlank { "Имя не указано" }, fontSize = 18.sp)
             val traits = Teachers.set(ctx, "t_$subject")
             if (traits.isNotEmpty()) Text("Характер: " + traits.joinToString(", "))
         }
@@ -124,7 +124,7 @@ private fun SubjectPage(subject: String, grades: List<Grade>, average: String, h
         if (tasks.isEmpty()) Text("Нет заданий.")
         tasks.take(15).forEach { task ->
             Column {
-                Text((if (task.done) "✅ " else "⬜ ") + task.dueDate, fontSize = 12.sp)
+                Text((if (task.done) "✅ " else "⬜ ") + task.dueDate, fontSize = 13.sp)
                 Expandable(task.description)
             }
         }

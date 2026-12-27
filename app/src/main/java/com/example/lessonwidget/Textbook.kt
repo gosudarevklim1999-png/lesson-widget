@@ -294,12 +294,12 @@ fun TextbookDialog(onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("📚 Учебники", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text("📚 Учебники", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     TextButton(onClick = onClose) { Text("Закрыть") }
                 }
                 if (Textbooks.status.isNotEmpty()) Text(Textbooks.status, color = Color(0xFFFFD166))
                 if (Textbooks.recognizing) OutlinedButton(onClick = { Textbooks.cancel() }) { Text("Отменить распознавание") }
-                Text("Распознанный текст темы отправляется сервису помощника.", fontSize = 12.sp)
+                Text("Распознанный текст темы отправляется сервису помощника.", fontSize = 13.sp)
 
                 Button(onClick = { library = true }) { Text("🏛 Библиотека «Моей школы»") }
                 Textbooks.books.forEach { book -> key(book.id) { BookCard(book, ::talk) } }
@@ -338,7 +338,7 @@ private fun BookCard(book: Book, talk: (BookTopic, String) -> Unit) {
 
     HorizontalDivider()
     Text(book.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-    Text("Сдвиг страниц: ${book.offset}. Чтобы настроить, укажите одну и ту же страницу:", fontSize = 12.sp)
+    Text("Сдвиг страниц: ${book.offset}. Чтобы настроить, укажите одну и ту же страницу:", fontSize = 13.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         fun apply() {
             val a = pdfPage.toIntOrNull()
@@ -392,12 +392,12 @@ private fun TopicCard(topic: BookTopic, talk: (BookTopic, String) -> Unit) {
         if (Trial.mistakes && wrong.isNotEmpty()) {
             var forgot by remember { mutableStateOf(false) }
             if (!forgot) {
-                Text("Повторить: " + wrong.joinToString("; "), fontSize = 12.sp, color = Color(0xFFFFD166))
+                Text("Повторить: " + wrong.joinToString("; "), fontSize = 13.sp, color = Color(0xFFFFD166))
                 TextButton(onClick = { Mistakes.clear(ctx, topic.id); forgot = true }) { Text("Забыть ошибки") }
             }
         }
         if (count > 1) {
-            Text("Тема длинная, помощник читает по частям:", fontSize = 12.sp)
+            Text("Тема длинная, помощник читает по частям:", fontSize = 13.sp)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(count) { i ->
                     FilterChip(part.coerceAtMost(count - 1) == i, { part = i }, label = { Text("Часть ${i + 1}") })

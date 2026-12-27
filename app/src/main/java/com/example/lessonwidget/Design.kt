@@ -28,20 +28,20 @@ fun soft(color: Long) = Brush.linearGradient(
 @Composable
 fun Tiles(tiles: List<Tile>) {
     tiles.chunked(2).forEach { pair ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pair.forEach { tile ->
                 Column(
-                    Modifier.weight(1f).heightIn(min = 124.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 132.dp)
+                        .clip(RoundedCornerShape(20.dp))
                         .background(soft(tile.color))
                         .clickable { tile.open() }
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(tile.icon, fontSize = 30.sp)
+                    Text(tile.icon, fontSize = 28.sp)
                     Text(tile.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    Text(tile.note, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 2,
+                    Text(tile.note, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -56,8 +56,8 @@ fun Stats(items: List<Pair<String, String>>) {
         Row(Modifier.fillMaxWidth()) {
             items.forEach { (value, label) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(value, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text(label, fontSize = 12.sp, textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f))
+                    Text(value, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(label, fontSize = 13.sp, textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f))
                 }
             }
         }
@@ -70,11 +70,11 @@ fun FreeDay(lessons: List<Lesson>, day: Int) {
     val next = (1..6).map { (day - 1 + it) % 7 + 1 }.firstOrNull { d -> lessons.any { it.day == d } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(soft(0xFF3D7BD9)).padding(20.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft(0xFF3D7BD9)).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("🎉", fontSize = 48.sp)
-            Text("Уроков нет", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Уроков нет", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text("Можно отдохнуть", color = Color.White.copy(alpha = 0.85f))
         }
         if (next != null) GlassCard {

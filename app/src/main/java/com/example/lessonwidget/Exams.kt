@@ -96,7 +96,7 @@ object Exams {
 fun ExamNext() {
     val ctx = LocalContext.current
     val next = remember { Exams.load(ctx).firstOrNull() } ?: return
-    Text("📝 " + Exams.line(next), Modifier.padding(horizontal = 16.dp, vertical = 2.dp), fontSize = 15.sp)
+    Text("📝 " + Exams.line(next), Modifier.padding(horizontal = 16.dp, vertical = 2.dp), fontSize = 16.sp)
 }
 
 @Composable

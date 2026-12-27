@@ -28,13 +28,13 @@ private fun Switcher(first: String, second: String, selected: Int, onSelect: (In
             val on = selected == i
             Box(
                 Modifier.weight(1f).heightIn(min = 60.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(if (on) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.45f))
                     .clickable { onSelect(i) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    name, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    name, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     color = if (on) MaterialTheme.colorScheme.onPrimary else Color.White
                 )
             }
@@ -70,9 +70,9 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
     if (page == -1) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Учёба", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Учёба", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             val context = androidx.compose.ui.platform.LocalContext.current
             val grades = store.grades().values.flatten()
             val weight = grades.sumOf { it.weight }
@@ -149,9 +149,9 @@ fun MoreScreen(
     if (page == 0) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Ещё", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Ещё", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Tiles(
                 listOf(
                     Tile("🙂", "Аватар", "Наряды, комната, игры", 0xFFD96C9E) { page = 1 },
