@@ -148,7 +148,7 @@ object MascotAi {
         }
         val apiKey = key(ctx)
         val level = SchoolClass.get(ctx).let { if (it > 0) " Ученик учится в $it классе, объясняй на этом уровне." else "" }
-        val system = systemPrompt(hero, lessons) + level + Textbooks.prompt(ctx) + if (kids) {
+        val system = systemPrompt(hero, lessons) + level + Authors.prompt(ctx) + Textbooks.prompt(ctx) + if (kids) {
             " Включён детский режим: не называй готовый ответ. Дай подсказку или первый шаг и спроси, что получилось. " +
                 "Если ученик назвал свой ответ, скажи, верный ли он."
         } else {

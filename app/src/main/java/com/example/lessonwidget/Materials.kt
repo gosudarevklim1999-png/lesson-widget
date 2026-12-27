@@ -84,7 +84,7 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
         title = "$subject, $topic: $format"
         text = ""
         test = emptyList()
-        MascotAi.material(ctx, "Класс: $grade. Предмет: $subject. Тема: $topic. $task") { result ->
+        MascotAi.material(ctx, "Класс: $grade. Предмет: $subject, ${Authors.describe(ctx, subject)}. Тема: $topic. $task") { result ->
             waiting = false
             val answer = result.getOrElse { it.message ?: "Не получилось." }
             if (isTest && result.isSuccess) {
@@ -128,6 +128,7 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                     }
                     OutlinedTextField(subject, { subject = it }, label = { Text("Предмет") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth())
+                    if (subject.isNotBlank()) key(subject) { AuthorChoice(subject) { topics = emptyList() } }
                     OutlinedTextField(grade, {
                         grade = it.take(2)
                         grade.toIntOrNull()?.takeIf { n -> n in 1..11 }?.let { n -> SchoolClass.set(ctx, n) }
@@ -141,8 +142,9 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                             waiting = true
                             topics = emptyList()
                             val asked = subject
-                            MascotAi.material(ctx, "Класс: $grade. Предмет: $asked. Перечисли 12 главных тем года " +
-                                "по федеральной программе. Только названия, каждое с новой строки, без номеров.") { result ->
+                            MascotAi.material(ctx, "Класс: $grade. Предмет: $asked, ${Authors.describe(ctx, asked)}. Перечисли 12 главных тем " +
+                                "именно этого учебника и этой части; если оглавление не знаешь точно, перечисли темы по программе. " +
+                                "Только названия, каждое с новой строки, без номеров.") { result ->
                                 waiting = false
                                 result.onSuccess { answer ->
                                     if (subject == asked) topics = answer.lines()
@@ -152,7 +154,28 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                             }
                         }
                     ) { Text("Показать темы") }
-                    topics.forEach { name ->
+                    if (subject.isNotBlank()) key(subject, Authors.author(ctx, subject), Authors.part(ctx, subject), topics) {
+                        var own by remember { mutableStateOf(Authors.contents(ctx, subject)) }
+                        var edit by remember { mutableStateOf(false) }
+                        TextButton(onClick = { edit = !edit }) {
+                            Text(if (edit) "Скрыть оглавление" else "✏️ Оглавление из учебника")
+                        }
+                        if (edit) {
+                            OutlinedTextField(own, { own = it; Authors.setContents(ctx, subject, it) },
+                                label = { Text("Темы, каждая с новой строки") }, modifier = Modifier.fillMaxWidth(),
+                                maxLines = 10)
+                            if (own.isBlank() && topics.isNotEmpty()) TextButton(onClick = {
+                                own = topics.joinToString("\n")
+                                Authors.setContents(ctx, subject, own)
+                            }) { Text("Взять список помощника и поправить") }
+                        }
+                        own.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { name ->
+                            FilterChip(topic == name, { topic = name }, label = { Text(name) })
+                        }
+                    }
+                    // своё оглавление главнее списка помощника
+                    val mine = subject.isNotBlank() && Authors.contents(ctx, subject).isNotBlank()
+                    if (!mine) topics.forEach { name ->
                         FilterChip(topic == name, { topic = name }, label = { Text(name) })
                     }
                     val ready = subject.isNotBlank() && topic.isNotBlank() && !waiting
