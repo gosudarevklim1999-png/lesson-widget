@@ -42,10 +42,12 @@ private object Teachers {
     fun text(c: Context, key: String): String = prefs(c).getString(key, "").orEmpty()
     fun save(c: Context, key: String, value: String) = prefs(c).edit().putString(key, value).apply()
 
-    fun type(c: Context, subject: String): TeacherType? {
+    fun types(c: Context, subject: String): List<TeacherType> {
         val traits = set(c, "t_$subject")
-        return TYPES.firstOrNull { it.trait in traits }
+        return TYPES.filter { it.trait in traits }
     }
+
+    fun title(c: Context, subject: String): String = types(c, subject).joinToString(" + ") { it.name }
 
     fun advice(c: Context, subject: String): String {
         val wants = set(c, "g_$subject")
@@ -94,7 +96,7 @@ fun TeacherNow() {
     val minute = now.hour * 60 + now.minute
     val today = remember(now) {
         ScheduleStore(ctx).loadLessonsEffective()
-            .filter { it.day == now.dayOfWeek.value && Teachers.type(ctx, it.subject) != null }
+            .filter { it.day == now.dayOfWeek.value && Teachers.types(ctx, it.subject).isNotEmpty() }
     }
     val date = now.toLocalDate().toString()
     val ended = remember(today, answered) {
@@ -108,7 +110,7 @@ fun TeacherNow() {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (next != null) {
-                Text("${next.subject}: ${Teachers.type(ctx, next.subject)?.name.orEmpty()}", fontWeight = FontWeight.Bold)
+                Text("${next.subject}: ${Teachers.title(ctx, next.subject)}", fontWeight = FontWeight.Bold)
                 Text(Teachers.advice(ctx, next.subject), fontSize = 14.sp)
             }
             if (ended != null) {
@@ -179,12 +181,16 @@ private fun TeacherEditor(subject: String) {
             }
         }
     }
-    TYPES.firstOrNull { it.trait in traits }?.let { type ->
+    val chosen = TYPES.filter { it.trait in traits }
+    if (chosen.isNotEmpty()) {
         HorizontalDivider()
-        Text("Похоже, это «${type.name}»", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Стратегия: ${type.plan}")
-        Text("Плюс: ${type.plus}")
-        Text("Нельзя: ${type.avoid}")
+        Text("Похоже, это «${chosen.joinToString(" + ") { it.name }}»", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        chosen.forEach { type ->
+            Text(type.trait, fontWeight = FontWeight.SemiBold)
+            Text("Стратегия: ${type.plan}")
+            Text("Плюс: ${type.plus}")
+            Text("Нельзя: ${type.avoid}")
+        }
     }
     Text(Teachers.goal(ctx, subject), fontWeight = FontWeight.SemiBold)
 }
