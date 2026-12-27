@@ -45,7 +45,7 @@ private const val HOOK = """
   function keep(u, t) {
     try {
       u = String(u);
-      if (!/homework|mark/i.test(u) || !t || t.length > 2000000) return;
+      if (!/homework|mark|event|schedule|lesson/i.test(u) || !t || t.length > 2000000) return;
       window.__hw.push({u: u.split('?')[0], t: t});
       if (window.__hw.length > 40) window.__hw.shift();
     } catch (e) {}
@@ -167,6 +167,7 @@ private fun take(c: Context, raw: String): String {
     val found = mutableListOf<Found>()
     val shapes = mutableListOf<String>()
     val grades = mutableMapOf<String, Mark>()
+    val exams = mutableSetOf<Exam>()
     for (i in 0 until pages.length()) {
         val page = pages.getJSONObject(i)
         val body = try {
@@ -178,6 +179,7 @@ private fun take(c: Context, raw: String): String {
             collect(body, found)
         }
         marks(body, "", null, grades)
+        Exams.find(body, "", null, exams)
         // только названия полей, без данных: чтобы поправить разбор, если формат другой
         var sample: Any? = body
         if (sample is JSONObject) sample = sample.opt("payload") ?: sample.opt("response") ?: sample
@@ -185,9 +187,12 @@ private fun take(c: Context, raw: String): String {
         shapes.add(Uri.parse(page.getString("u")).path.orEmpty() + ": " +
             ((sample as? JSONObject)?.keys()?.asSequence()?.joinToString() ?: "пусто"))
     }
+    val subjects = ScheduleStore(c).loadLessons().map { it.subject }.distinct()
+    val newExams = Exams.add(c, exams.map { it.copy(subject = SubjectMatch.resolve(it.subject, subjects)) })
     val newMarks = addMarks(c, grades.values)
-    val marksText = if (grades.isEmpty()) "" else "Новых оценок: $newMarks. "
-    if (found.isEmpty() && grades.isNotEmpty()) return marksText
+    val marksText = (if (newExams > 0) "Новых контрольных: $newExams. " else "") +
+        (if (grades.isEmpty()) "" else "Новых оценок: $newMarks. ")
+    if (found.isEmpty() && marksText.isNotEmpty()) return marksText
     if (found.isEmpty()) return "Задания и оценки не распознаны. Пришлите снимок этого текста:\n" + shapes.distinct().joinToString("\n")
     val store = HomeworkStore(c)
     val tasks = store.load().toMutableList()

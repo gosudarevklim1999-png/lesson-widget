@@ -48,6 +48,8 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
     var books by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf(false) }
     var teachers by remember { mutableStateOf(false) }
+    var exams by remember { mutableStateOf(false) }
+    if (exams) ExamsDialog(lessons) { exams = false }
     if (teachers) TeachersDialog(lessons) { teachers = false }
     if (books) TextbookDialog { books = false }
     if (focus) FocusDialog { focus = false }
@@ -62,10 +64,14 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
                 Text("⏱ Фокус", fontSize = 16.sp)
             }
         }
-        FilledTonalButton(
-            onClick = { teachers = true },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-        ) { Text("👩‍🏫 Учителя", fontSize = 16.sp) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onClick = { teachers = true }, modifier = Modifier.weight(1f)) {
+                Text("👩‍🏫 Учителя", fontSize = 16.sp)
+            }
+            FilledTonalButton(onClick = { exams = true }, modifier = Modifier.weight(1f)) {
+                Text("📝 КР", fontSize = 16.sp)
+            }
+        }
         Box(Modifier.weight(1f)) {
             if (part == 0) {
                 var diary by remember { mutableStateOf(false) }

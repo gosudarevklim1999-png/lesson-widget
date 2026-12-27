@@ -190,6 +190,15 @@ fun HomeworkScreen(lessons: List<Lesson>) {
                             if (!task.done) Coins.reward(coinsContext, "h:${task.id}", 3)
                             update(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it })
                         }) { Text(if (task.done) "Вернуть" else "Выполнено") }
+                        var help by remember { mutableStateOf(false) }
+                        if (help) ChatDialog(
+                            "Помоги с домашкой по предмету ${task.subject}: «${task.description}». " +
+                                "Не решай за меня и не называй ответ: веди по шагам, по одному вопросу."
+                        ) { help = false }
+                        TextButton(onClick = {
+                            MascotAi.reset()
+                            help = true
+                        }) { Text("💡 Подскажи") }
                         TextButton(onClick = {
                             update(tasks.filterNot { it.id == task.id })
                         }) { Text("Удалить", color = Color(0xFFFF6B6B)) }
