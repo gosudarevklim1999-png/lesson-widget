@@ -85,6 +85,18 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
                         onClick = { diary = true },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     ) { Text("📥 Оценки из дневника") }
+                    var confirm by remember { mutableStateOf(false) }
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    TextButton(
+                        onClick = {
+                            if (confirm) {
+                                removeDiaryGrades(context)
+                                reload++
+                            }
+                            confirm = !confirm
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    ) { Text(if (confirm) "Точно? Потом загрузите оценки заново" else "🧹 Убрать загруженные из дневника") }
                     // после загрузки экран перечитывает оценки
                     Box(Modifier.weight(1f)) { key(reload) { GradesScreen(store, lessons) } }
                 }

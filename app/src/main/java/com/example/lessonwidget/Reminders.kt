@@ -148,6 +148,10 @@ object Reminders {
                     found.add(Ev(t, "evening", 0L, tomorrow))
                 }
             }
+            if (Exams.load(ctx).any { it.date == date.plusDays(1) }) {
+                val t = date.atStartOfDay(zone).plusMinutes(18 * 60L).toInstant().toEpochMilli()
+                found.add(Ev(t, "exam", 0L, 0))
+            }
             if (Birthdays.hasAny(ctx)) {
                 if (Birthdays.on(ctx, date.plusDays(1)).isNotEmpty()) {
                     val t = date.atStartOfDay(zone).plusMinutes(19 * 60L).toInstant().toEpochMilli()
@@ -182,7 +186,7 @@ object Reminders {
         val app = ctx.applicationContext
         load(app)
         val am = alarmManager(app)
-        if (!lessonOn && !eveningOn && !Pack.morningOn(app) && !Birthdays.hasAny(app)) {
+        if (!lessonOn && !eveningOn && !Pack.morningOn(app) && !Birthdays.hasAny(app) && Exams.load(app).isEmpty()) {
             am.cancel(pending(app, null))
             return
         }
@@ -263,6 +267,12 @@ object Reminders {
                 } else {
                     post(app, 7202, CH_EVENING, "Сегодня день рождения 🎉", "Сегодня день рождения: $joined. Поздравь!")
                 }
+            }
+            "exam" -> {
+                if (late > 3 * 3_600_000L) return
+                val names = Exams.load(app).filter { it.date == LocalDate.now().plusDays(1) }.map { it.subject }
+                if (names.isEmpty()) return
+                post(app, 7401, CH_EVENING, "Завтра контрольная 📝", names.joinToString(", ") + ". Повтори сегодня вечером.")
             }
             "pack" -> {
                 if (late > 2 * 3_600_000L) return

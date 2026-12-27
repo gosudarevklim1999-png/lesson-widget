@@ -54,6 +54,7 @@ class LessonWidgetProvider : AppWidgetProvider() {
             BagWidgetProvider.refreshAll(context)
             AvatarWidgetProvider.refreshAll(context)
             ExamWidgetProvider.refreshAll(context)
+            HomeworkWidgetProvider.refreshAll(context)
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, LessonWidgetProvider::class.java))
             if (ids.isEmpty()) {

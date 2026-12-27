@@ -166,5 +166,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_exam" />
         </receiver>
+        <receiver
+            android:name=".HomeworkWidgetProvider"
+            android:exported="true"
+            android:label="Домашка">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_homework" />
+        </receiver>
     </application>
 </manifest>

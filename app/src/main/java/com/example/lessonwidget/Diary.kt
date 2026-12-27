@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -22,6 +23,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -30,6 +32,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 
 private const val PAGE = "https://authedu.mosreg.ru/diary/homeworks/homeworks/"
@@ -66,6 +71,8 @@ private const val HOOK = """
   };
 })();
 """
+
+private fun diaryPrefs(c: Context) = c.getSharedPreferences("diary", Context.MODE_PRIVATE)
 
 private data class Found(val subject: String, val text: String, val date: LocalDate?)
 
@@ -111,9 +118,9 @@ private fun collect(node: Any?, out: MutableList<Found>) {
 private data class Mark(val subject: String, val value: Int, val weight: Int, val date: LocalDate)
 
 /** Отметка это запись с баллом от 1 до 5 и весом. Предмет и дата могут стоять уровнем выше. */
-private fun marks(node: Any?, subject: String, date: LocalDate?, out: MutableMap<String, Mark>) {
+private fun marks(node: Any?, subject: String, date: LocalDate?, strict: Boolean, out: MutableMap<String, Mark>) {
     if (node is JSONArray) {
-        for (i in 0 until node.length()) marks(node.opt(i), subject, date, out)
+        for (i in 0 until node.length()) marks(node.opt(i), subject, date, strict, out)
         return
     }
     if (node !is JSONObject) return
@@ -124,12 +131,15 @@ private fun marks(node: Any?, subject: String, date: LocalDate?, out: MutableMap
         date
     }
     val value = node.opt("value")?.toString()?.toIntOrNull()
-    if (value != null && value in 1..5 && node.has("weight") && name.isNotEmpty() && day != null) {
+    // в списке оценок у настоящей отметки есть своя дата, у средних и итоговых её нет
+    if (value != null && value in 1..5 && node.has("weight") && name.isNotEmpty() && day != null &&
+        (!strict || node.text("date").isNotEmpty())
+    ) {
         val id = node.opt("id")?.toString() ?: "$name|$value|$day|${out.size}"
         out[id] = Mark(name, value, node.optInt("weight", 1).coerceAtLeast(1), day)
         return
     }
-    node.keys().forEach { marks(node.opt(it), name, day, out) }
+    node.keys().forEach { marks(node.opt(it), name, day, strict, out) }
 }
 
 /** Добавляет оценки, которых ещё нет: уже пришедшие из уведомлений не повторяются. */
@@ -166,7 +176,9 @@ private fun take(c: Context, raw: String): String {
     if (pages.length() == 0) return "Пока нечего забирать. Откройте домашние задания, подождите и нажмите «Обновить»."
     val found = mutableListOf<Found>()
     val shapes = mutableListOf<String>()
-    val grades = mutableMapOf<String, Mark>()
+    // одна и та же оценка приходит в нескольких ответах, поэтому берём наибольшее число из одного, а не сумму
+    val fromList = mutableMapOf<Mark, Int>()
+    val fromCalendar = mutableMapOf<Mark, Int>()
     val exams = mutableSetOf<Exam>()
     for (i in 0 until pages.length()) {
         val page = pages.getJSONObject(i)
@@ -178,7 +190,11 @@ private fun take(c: Context, raw: String): String {
         if (page.getString("u").contains("homework", true) || page.getString("u").contains("eventcalendar", true)) {
             collect(body, found)
         }
-        marks(body, "", null, grades)
+        val list = page.getString("u").contains("mark", true)
+        val one = mutableMapOf<String, Mark>()
+        marks(body, "", null, list, one)
+        val target = if (list) fromList else fromCalendar
+        one.values.groupingBy { it }.eachCount().forEach { (mark, n) -> target[mark] = maxOf(n, target[mark] ?: 0) }
         Exams.find(body, "", null, exams)
         // только названия полей, без данных: чтобы поправить разбор, если формат другой
         var sample: Any? = body
@@ -189,7 +205,8 @@ private fun take(c: Context, raw: String): String {
     }
     val subjects = ScheduleStore(c).loadLessons().map { it.subject }.distinct()
     val newExams = Exams.add(c, exams.map { it.copy(subject = SubjectMatch.resolve(it.subject, subjects)) })
-    val newMarks = addMarks(c, grades.values)
+    val grades = (if (fromList.isNotEmpty()) fromList else fromCalendar).flatMap { (mark, n) -> List(n) { mark } }
+    val newMarks = addMarks(c, grades)
     val marksText = (if (newExams > 0) "Новых контрольных: $newExams. " else "") +
         (if (grades.isEmpty()) "" else "Новых оценок: $newMarks. ")
     if (found.isEmpty() && marksText.isNotEmpty()) return marksText
@@ -215,6 +232,8 @@ fun DiaryDialog(onClose: () -> Unit) {
     var web by remember { mutableStateOf<WebView?>(null) }
     var message by remember { mutableStateOf("Войдите и откройте домашние задания или оценки: они добавятся сами.") }
 
+    val scope = rememberCoroutineScope()
+
     // задания забираются сами, как только страница их загрузила
     LaunchedEffect(Unit) {
         var last = ""
@@ -227,6 +246,13 @@ fun DiaryDialog(onClose: () -> Unit) {
                 if (raw != last && raw != "\"[]\"" && raw != "null") {
                     last = raw
                     message = take(view.context, raw)
+                    // запоминаем страницы, где были данные, чтобы потом обойти их одной кнопкой
+                    val url = view.url.orEmpty()
+                    val prefs = diaryPrefs(view.context)
+                    val pages = prefs.getStringSet("pages", emptySet()).orEmpty()
+                    val edit = prefs.edit().putLong("time", System.currentTimeMillis())
+                    if (url.startsWith("https://") && pages.size < 6) edit.putStringSet("pages", pages + url)
+                    edit.apply()
                 }
             }
         }
@@ -247,7 +273,18 @@ fun DiaryDialog(onClose: () -> Unit) {
                             message = "Сначала войдите в дневник."
                         }
                     }) { Text("📥 Забрать") }
-                    TextButton(onClick = { web?.loadUrl(PAGE) }) { Text("Обновить") }
+                    TextButton(onClick = {
+                        val view = web ?: return@TextButton
+                        val pages = setOf(PAGE) + diaryPrefs(view.context).getStringSet("pages", emptySet()).orEmpty()
+                        scope.launch {
+                            pages.forEachIndexed { i, url ->
+                                message = "Обновляю: страница ${i + 1} из ${pages.size}…"
+                                view.loadUrl(url)
+                                delay(8000)
+                            }
+                            message = "Обновление закончено."
+                        }
+                    }) { Text("🔄 Всё") }
                     TextButton(onClick = {
                         CookieManager.getInstance().removeAllCookies(null)
                         WebStorage.getInstance().deleteAllData()
@@ -259,6 +296,12 @@ fun DiaryDialog(onClose: () -> Unit) {
                 Text(
                     message, fontSize = 13.sp,
                     modifier = Modifier.heightIn(max = 140.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)
+                )
+                val context = LocalContext.current
+                val time = diaryPrefs(context).getLong("time", 0L)
+                if (time > 0) Text(
+                    "Последние данные: " + SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(time)),
+                    fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 AndroidView(
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -285,6 +328,20 @@ fun DiaryDialog(onClose: () -> Unit) {
                     onRelease = { it.destroy() }
                 )
             }
+        }
+    }
+}
+
+/** Оценки из дневника всегда записаны ровно на 12:00:00, так их и отличаем. */
+fun removeDiaryGrades(c: Context) {
+    val store = ScheduleStore(c)
+    val zone = ZoneId.systemDefault()
+    store.grades().forEach { (subject, list) ->
+        for (i in list.indices.reversed()) {
+            val time = list[i].time
+            if (time <= 0) continue
+            val at = Instant.ofEpochMilli(time).atZone(zone).toLocalTime()
+            if (at.hour == 12 && at.minute == 0 && at.second == 0 && time % 1000 == 0L) store.removeGrade(subject, i)
         }
     }
 }

@@ -46,6 +46,7 @@ object Exams {
     private fun save(c: Context, list: List<Exam>) {
         prefs(c).edit().putStringSet("list", list.map { "${it.date}|${it.subject}" }.toSet()).apply()
         ExamWidgetProvider.refreshAll(c)
+        Reminders.refresh(c)
     }
 
     fun add(c: Context, found: Collection<Exam>): Int {

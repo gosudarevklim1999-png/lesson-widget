@@ -38,7 +38,7 @@ data class HomeworkTask(
     val done: Boolean = false
 )
 
-class HomeworkStore(context: Context) {
+class HomeworkStore(private val context: Context) {
     private val prefs = context.getSharedPreferences(
         AccountManager.activePrefs(context), Context.MODE_PRIVATE
     )
@@ -62,6 +62,11 @@ class HomeworkStore(context: Context) {
     }
 
     fun save(tasks: List<HomeworkTask>) {
+        write(tasks)
+        HomeworkWidgetProvider.refreshAll(context.applicationContext)
+    }
+
+    private fun write(tasks: List<HomeworkTask>) {
         val array = JSONArray()
         tasks.forEach { task ->
             array.put(JSONObject().apply {
