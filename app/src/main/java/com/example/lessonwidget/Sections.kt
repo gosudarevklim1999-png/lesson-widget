@@ -42,26 +42,6 @@ private fun Switcher(first: String, second: String, selected: Int, onSelect: (In
     }
 }
 
-/** Крупные плитки по две в ряд. */
-@Composable
-private fun Tiles(tiles: List<Pair<String, () -> Unit>>) {
-    tiles.chunked(2).forEach { pair ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            pair.forEach { (name, open) ->
-                Box(
-                    Modifier.weight(1f).heightIn(min = 92.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.Black.copy(alpha = 0.5f))
-                        .clickable { open() }
-                        .padding(8.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text(name, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White) }
-            }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
 @Composable
 private fun Back(title: String, onBack: () -> Unit) {
     androidx.activity.compose.BackHandler { onBack() }
@@ -91,15 +71,29 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Учёба", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val grades = store.grades().values.flatten()
+            val weight = grades.sumOf { it.weight }
+            val average = if (weight == 0) "—" else String.format("%.2f", grades.sumOf { it.value * it.weight }.toDouble() / weight)
+            val debts = HomeworkStore(context).load().count { !it.done }
+            val exam = Exams.load(context).firstOrNull()
+            Stats(
+                listOf(
+                    average to "средний балл",
+                    "$debts" to "заданий не сделано",
+                    (exam?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), it.date).toString() } ?: "—") to
+                        "дней до КР"
+                )
+            )
             Tiles(
                 listOf(
-                    "⭐ Оценки" to { page = 0 },
-                    "📝 Домашка" to { page = 1 },
-                    "📖 Разборы" to { materials = true },
-                    "📚 Учебники" to { books = true },
-                    "🎯 Контрольные" to { exams = true },
-                    "👩‍🏫 Учителя" to { teachers = true },
-                    "⏱ Фокус" to { focus = true }
+                    Tile("⭐", "Оценки", "Средний: $average", 0xFFD99A2B) { page = 0 },
+                    Tile("📝", "Домашка", if (debts == 0) "Всё сделано" else "Не сделано: $debts", 0xFF3D7BD9) { page = 1 },
+                    Tile("📖", "Разборы", "Объяснения и тесты", 0xFF7B5BD6) { materials = true },
+                    Tile("📚", "Учебники", "Свои PDF и вопросы", 0xFF2E9E6B) { books = true },
+                    Tile("🎯", "Контрольные", exam?.let { Exams.line(it) } ?: "Не запланированы", 0xFFD9534F) { exams = true },
+                    Tile("👩‍🏫", "Учителя", "Советы перед уроком", 0xFF2A9DAE) { teachers = true },
+                    Tile("⏱", "Фокус", "Делать уроки без отвлечений", 0xFF5C6B8A) { focus = true }
                 )
             )
             Spacer(Modifier.height(120.dp))
@@ -157,12 +151,13 @@ fun MoreScreen(
             Text("Ещё", fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Tiles(
                 listOf(
-                    "🙂 Аватар" to { page = 1 },
-                    "🎨 Оформление" to { page = 2 },
-                    "⚙️ Настройки" to { page = 3 },
-                    "🎓 Обучение" to { tour = true }
+                    Tile("🙂", "Аватар", "Наряды, комната, игры", 0xFFD96C9E) { page = 1 },
+                    Tile("🎨", "Оформление", "Цвета и виджеты", 0xFF7B5BD6) { page = 2 },
+                    Tile("⚙️", "Настройки", "Помощник, уведомления, копия", 0xFF5C6B8A) { page = 3 },
+                    Tile("🎓", "Обучение", "Что где лежит", 0xFF2E9E6B) { tour = true }
                 )
             )
+            Spacer(Modifier.height(120.dp))
         }
         return
     }

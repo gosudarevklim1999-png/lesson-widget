@@ -690,7 +690,7 @@ fun ScheduleScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (todays.isEmpty()) {
-                    item { Text("В этот день уроков нет", color = Color.White.copy(alpha = 0.7f)) }
+                    item { FreeDay(lessons, d) }
                 }
                 todays.forEachIndexed { idx, l ->
                     if (idx > 0) {

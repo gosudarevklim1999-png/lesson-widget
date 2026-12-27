@@ -1,7 +1,10 @@
 package com.example.lessonwidget
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -62,9 +65,22 @@ fun HomeScreen(onStudy: () -> Unit, onSchedule: () -> Unit, onHelper: () -> Unit
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Сегодня", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        GlassCard {
-            Column(Modifier.fillMaxWidth()) {
+        Column {
+            Text(
+                when (now.hour) {
+                    in 5..11 -> "Доброе утро! ☀️"
+                    in 12..17 -> "Добрый день! 👋"
+                    else -> "Добрый вечер! 🌙"
+                },
+                fontSize = 28.sp, fontWeight = FontWeight.Bold
+            )
+            Text(
+                now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale("ru"))),
+                color = Color.White.copy(alpha = 0.7f)
+            )
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(soft(0xFF3D7BD9)).padding(18.dp)) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
                 if (next == null) Text("Уроки на сегодня закончились", fontSize = 18.sp)
                 else {
                     Text(if (next.startMin <= minute) "Сейчас" else "Дальше", fontSize = 13.sp)
@@ -74,15 +90,17 @@ fun HomeScreen(onStudy: () -> Unit, onSchedule: () -> Unit, onHelper: () -> Unit
                             if (next.room.isNotBlank()) ", каб. ${next.room}" else ""
                     )
                 }
-                TextButton(onClick = onSchedule) { Text("Всё расписание →") }
+                TextButton(onClick = onSchedule) { Text("Всё расписание →", color = Color.White) }
             }
         }
         TeacherNow()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { diary = true }, modifier = Modifier.weight(1f)) { Text("📥 Дневник", maxLines = 1) }
-            Button(onClick = onHelper, modifier = Modifier.weight(1f)) { Text("💬 Спросить", maxLines = 1) }
-            Button(onClick = onStudy, modifier = Modifier.weight(1f)) { Text("📚 Учить", maxLines = 1) }
-        }
+        Tiles(
+            listOf(
+                Tile("📥", "Дневник", "Забрать домашку и оценки", 0xFF2E9E6B) { diary = true },
+                Tile("💬", "Помощник", "Спросить о чём угодно", 0xFF7B5BD6) { onHelper() }
+            )
+        )
+        Tiles(listOf(Tile("📚", "Учиться", "Разборы, учебники и тесты", 0xFFD99A2B) { onStudy() }))
         Block("📚 Домашка", homework, "Долгов нет 👍")
         Block(if (now.hour < 12) "🎒 Собрать на сегодня" else "🎒 Собрать на завтра", bag, "Всё собрано")
         Block("📝 Контрольные", exams, "Не запланированы")
