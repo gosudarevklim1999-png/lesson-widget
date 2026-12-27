@@ -181,6 +181,26 @@ object MascotAi {
         }.start()
     }
 
+    /** Длинный ответ для разборов и тренировок, без истории разговора. */
+    fun material(ctx: Context, question: String, onDone: (Result<String>) -> Unit) {
+        val apiKey = key(ctx)
+        val blaze = useBlaze(ctx)
+        val model = if (blaze) blazeModel(ctx) else MODEL
+        val system = "Ты помощник школьника. Пиши по-русски, просто и точно, по российской школьной программе. " +
+            "Без звёздочек, решёток и таблиц. Только для учёбы, ничего для взрослых и опасного. " +
+            "Если не знаешь точно, например содержания произведения, честно скажи и не выдумывай."
+        Thread {
+            val result: Result<String> = try {
+                Result.success(request(apiKey, system, emptyList(), question, blaze, model, 1500))
+            } catch (e: ApiError) {
+                Result.failure(e)
+            } catch (e: Exception) {
+                Result.failure(ApiError("Не получилось. Проверьте интернет и ключ помощника."))
+            }
+            main.post { onDone(result) }
+        }.start()
+    }
+
     /** Простые примеры вида «сколько будет 2 + 2» считаются на телефоне, мгновенно. */
     private fun calc(question: String): String? {
         val text = question.lowercase()
@@ -211,7 +231,7 @@ object MascotAi {
 
     private fun request(
         apiKey: String, system: String, past: List<Pair<String, String>>, question: String,
-        blaze: Boolean, model: String
+        blaze: Boolean, model: String, limit: Int = 400
     ): String {
         val service = if (blaze) "BlazeAPI" else "DeepSeek"
         val msgs = JSONArray()
@@ -223,7 +243,7 @@ object MascotAi {
             val body = JSONObject()
                 .put("model", model)
                 .put("messages", msgs)
-                .put("max_tokens", if (blaze) 1500 else 400)
+                .put("max_tokens", if (blaze) 2000 else limit)
                 .put("temperature", 0.6)
                 .put("stream", false)
             // быстрый ответ без «размышлений»; если сервис не принял параметр, повторим без него
