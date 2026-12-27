@@ -600,7 +600,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                             }
                         }
                     }
-                    if (tab == 3 && !showHelper && !showGreeting && MascotPrefs.enabled && !Eco.on) {
+                    if (!showHelper && !showGreeting && MascotPrefs.enabled && !Eco.on) {
                         MascotLayer(lessons, barH, liquid) { showHelper = true }
                     }
                     if (night) {
