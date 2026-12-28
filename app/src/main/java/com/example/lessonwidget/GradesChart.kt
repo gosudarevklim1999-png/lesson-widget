@@ -62,7 +62,7 @@ fun GradesChartView(store: ScheduleStore, all: Map<String, List<Grade>>, subject
         Text(
             "Оценок пока нет, поэтому графика не будет. Они появятся из уведомлений «Моей школы» " +
                 "или после импорта файла.",
-            color = Color.White.copy(alpha = 0.7f)
+            color = Ink.copy(alpha = 0.7f)
         )
         return
     }
@@ -94,7 +94,7 @@ fun GradesChartView(store: ScheduleStore, all: Map<String, List<Grade>>, subject
                             }
                             Box(
                                 Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
-                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .background(Ink.copy(alpha = 0.12f))
                             ) {
                                 Box(
                                     Modifier.fillMaxWidth(((avg - 2.0) / 3.0).toFloat().coerceIn(0.04f, 1f))
@@ -113,7 +113,7 @@ fun GradesChartView(store: ScheduleStore, all: Map<String, List<Grade>>, subject
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Как менялся средний балл", fontWeight = FontWeight.Bold)
                         GradeLine(timed)
-                        Text(trendText(timed), fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                        Text(trendText(timed), fontSize = 12.sp, color = Ink.copy(alpha = 0.8f))
                     }
                 }
             }
@@ -130,7 +130,7 @@ fun GradesChartView(store: ScheduleStore, all: Map<String, List<Grade>>, subject
                             fontSize = 13.sp
                         )
                     }
-                    Text(trendText(list), fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                    Text(trendText(list), fontSize = 12.sp, color = Ink.copy(alpha = 0.8f))
                 }
             }
         }
@@ -169,7 +169,7 @@ private fun GradeLine(list: List<Grade>) {
             }
             for (g in 2..5) {
                 val gy = y(g.toFloat())
-                drawLine(Color.White.copy(alpha = 0.14f), Offset(padL, gy), Offset(padL + w, gy), strokeWidth = 1.dp.toPx())
+                drawLine(Ink.copy(alpha = 0.14f), Offset(padL, gy), Offset(padL + w, gy), strokeWidth = 1.dp.toPx())
                 drawContext.canvas.nativeCanvas.drawText(g.toString(), padL - 6.dp.toPx(), gy + 4.dp.toPx(), paint)
             }
             if (n >= 2) {
@@ -178,7 +178,7 @@ private fun GradeLine(list: List<Grade>) {
                     for (i in 1 until n) lineTo(x(i), y(running[i]))
                 }
                 drawPath(
-                    path, Color.White.copy(alpha = 0.9f),
+                    path, Ink.copy(alpha = 0.9f),
                     style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
             }
@@ -186,11 +186,11 @@ private fun GradeLine(list: List<Grade>) {
                 val v = list[i].value.toFloat()
                 drawCircle(gradeColor(v), 5.dp.toPx(), Offset(x(i), y(v)))
             }
-            drawCircle(Color.White, 4.dp.toPx(), Offset(x(n - 1), y(running[n - 1])))
+            drawCircle(Ink, 4.dp.toPx(), Offset(x(n - 1), y(running[n - 1])))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("● оценки", fontSize = 11.sp, color = Color(0xFF9BE15D))
-            Text("━ средний балл сейчас ${GradeMath.text(running.last().toDouble())}", fontSize = 11.sp, color = Color.White.copy(alpha = 0.85f))
+            Text("━ средний балл сейчас ${GradeMath.text(running.last().toDouble())}", fontSize = 11.sp, color = Ink.copy(alpha = 0.85f))
         }
     }
 }

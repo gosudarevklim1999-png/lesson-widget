@@ -288,7 +288,7 @@ fun TextbookDialog(onClose: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF101C2E), contentColor = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Paper, contentColor = Ink) {
             Column(
                 Modifier.systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -378,7 +378,7 @@ private fun TopicCard(topic: BookTopic, talk: (BookTopic, String) -> Unit) {
     var edit by remember { mutableStateOf(false) }
     var part by remember { mutableIntStateOf(0) }
     val count = remember(topic.text) { Textbooks.parts(topic.text).size }
-    Column(Modifier.fillMaxWidth().background(Color(0xFF24344D)).padding(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(CardFill).padding(10.dp)) {
         Text("${topic.title} (стр. ${topic.from}–${topic.to})", fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(topic.mark == 1, { Textbooks.update(ctx, topic.copy(mark = if (topic.mark == 1) 0 else 1)) },

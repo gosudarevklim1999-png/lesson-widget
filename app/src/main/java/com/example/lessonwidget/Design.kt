@@ -57,7 +57,7 @@ fun Stats(items: List<Pair<String, String>>) {
             items.forEach { (value, label) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(value, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text(label, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f))
+                    Text(label, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, textAlign = TextAlign.Center, color = Ink.copy(alpha = 0.7f))
                 }
             }
         }

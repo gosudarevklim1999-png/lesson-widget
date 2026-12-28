@@ -29,13 +29,13 @@ private fun Switcher(first: String, second: String, selected: Int, onSelect: (In
             Box(
                 Modifier.weight(1f).heightIn(min = 60.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(if (on) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.45f))
+                    .background(if (on) MaterialTheme.colorScheme.primary else CardFill)
                     .clickable { onSelect(i) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     name, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                    color = if (on) MaterialTheme.colorScheme.onPrimary else Color.White
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else Ink
                 )
             }
         }
@@ -152,6 +152,12 @@ fun MoreScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Ещё", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("🌙 Тёмная", "☀️ Светлая", "🕖 Авто").forEachIndexed { i, name ->
+                    FilterChip(ThemeMode.mode == i, { ThemeMode.set(context, i) }, label = { Text(name) })
+                }
+            }
             Tiles(
                 listOf(
                     Tile("🙂", "Аватар", "Наряды, комната, игры", 0xFFD96C9E) { page = 1 },

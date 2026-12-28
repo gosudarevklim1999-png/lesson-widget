@@ -124,9 +124,9 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
     }
 
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF101C2E)).systemBarsPadding().imePadding().padding(12.dp)) {
+        Column(Modifier.fillMaxSize().background(Paper).systemBarsPadding().imePadding().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(hero, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(hero, Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = {
                     aloud = !aloud
                     MascotAi.setSpeak(ctx, aloud)
@@ -139,16 +139,16 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
                 reverseLayout = true,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (waiting) item { Text("Думаю…", color = Color.White.copy(alpha = 0.6f)) }
+                if (waiting) item { Text("Думаю…", color = Ink.copy(alpha = 0.6f)) }
                 items(ChatLog.messages.asReversed()) { (mine, message) ->
                     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                         Text(
                             message,
                             Modifier.fillMaxWidth(0.85f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (mine) Color(0xFF2F6FDB) else Color(0xFF24344D))
+                                .background(if (mine) (if (ThemeMode.light) Color(0xFFC9DDFF) else Color(0xFF2F6FDB)) else CardFill)
                                 .padding(12.dp),
-                            color = Color.White
+                            color = Ink
                         )
                     }
                 }

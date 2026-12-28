@@ -97,7 +97,7 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF101C2E), contentColor = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Paper, contentColor = Ink) {
             Column(
                 Modifier.systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -217,10 +217,10 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                             Text("${i + 1}. ${q.text}", fontWeight = FontWeight.SemiBold)
                             q.options.forEachIndexed { n, option ->
                                 val color = when {
-                                    picked == null -> Color.White
+                                    picked == null -> Ink
                                     n == q.right -> Color(0xFF6BD68A)
                                     n == picked -> Color(0xFFFF6B6B)
-                                    else -> Color.White
+                                    else -> Ink
                                 }
                                 OutlinedButton(
                                     onClick = { if (picked == null) picked = n },

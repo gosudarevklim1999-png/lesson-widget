@@ -99,7 +99,7 @@ private fun gradeText(g: Grade): String = if (g.weight > 1) "${g.value}×${g.wei
 private fun GradeChip(g: Grade, onClick: (() -> Unit)? = null) {
     Box(
         Modifier.clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.16f))
+            .background(Ink.copy(alpha = 0.16f))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) { Text(gradeText(g), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
@@ -112,16 +112,16 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Сегодня из «Моей школы»", fontWeight = FontWeight.SemiBold)
             if (listening) {
-                Text("Чтение уведомлений включено ✓", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
+                Text("Чтение уведомлений включено ✓", fontSize = 13.sp, color = Ink.copy(alpha = 0.8f))
                 if (today.isEmpty()) {
                     Text("Новых оценок сегодня нет. Они появятся здесь сами, когда придёт «Новая оценка».",
-                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                        fontSize = 13.sp, color = Ink.copy(alpha = 0.7f))
                 }
             } else {
                 Text(
                     "Включи доступ к уведомлениям, и новые оценки будут появляться здесь сами вместе с предметом. " +
                         "Приложение разбирает только уведомления «Новая оценка», остальные сразу игнорирует.",
-                    fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f)
+                    fontSize = 13.sp, color = Ink.copy(alpha = 0.75f)
                 )
                 if (NotifWatch.granted(LocalContext.current)) {
                     Text(
@@ -134,7 +134,7 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
                 Text(
                     "Если на Android 13 и новее переключатель недоступен: Настройки → Приложения → Дневник+ → " +
                         "⋮ → «Разрешить ограниченные настройки», потом включи доступ снова.",
-                    fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
+                    fontSize = 11.sp, color = Ink.copy(alpha = 0.6f)
                 )
             }
             today.forEach {
@@ -229,12 +229,12 @@ fun GradesScreen(store: ScheduleStore, lessons: List<Lesson>) {
             val avgs = subjects.mapNotNull { s -> all[s]?.let { GradeMath.avg(it) } }
             if (avgs.isNotEmpty()) {
                 Text("Средний балл по предметам: ${GradeMath.text(avgs.average())}",
-                    color = Color.White.copy(alpha = 0.85f))
+                    color = Ink.copy(alpha = 0.85f))
             } else {
                 Text(
                     "Оценок пока нет. Они появятся из уведомлений «Моей школы» или после импорта файла " +
                         "(Настройки → Импорт).",
-                    color = Color.White.copy(alpha = 0.7f)
+                    color = Ink.copy(alpha = 0.7f)
                 )
             }
         } else {
@@ -264,10 +264,10 @@ private fun BadgeCard(a: Achievement, modifier: Modifier) {
         Column(Modifier.alpha(if (a.unlocked) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(a.emoji, fontSize = 28.sp)
             Text(a.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(a.hint, fontSize = 11.sp, color = Color.White.copy(alpha = 0.75f))
+            Text(a.hint, fontSize = 11.sp, color = Ink.copy(alpha = 0.75f))
             Text(
                 if (a.unlocked) "✓ получено · +${a.xp} XP" else "${a.progress} · +${a.xp} XP",
-                fontSize = 11.sp, color = Color.White.copy(alpha = 0.85f)
+                fontSize = 11.sp, color = Ink.copy(alpha = 0.85f)
             )
         }
     }
@@ -304,7 +304,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(lv.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Уровень ${lv.level} · ${lv.total} XP", color = Color.White.copy(alpha = 0.8f))
+                        Text("Уровень ${lv.level} · ${lv.total} XP", color = Ink.copy(alpha = 0.8f))
                     }
                 }
                 LinearProgressIndicator(
@@ -312,11 +312,11 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
                 )
                 Text("До следующего уровня: ${lv.need - lv.into} XP", fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.8f))
+                    color = Ink.copy(alpha = 0.8f))
                 Text(
                     "Оценки +$gradesXp · Значки +$badgesXp · Дни в приложении +$visitXp (заходов: ${visits.days}, " +
                         "лучшая серия: ${visits.best})",
-                    fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
+                    fontSize = 11.sp, color = Ink.copy(alpha = 0.6f)
                 )
             }
         }
@@ -326,7 +326,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                 Text("Итоги недели", fontWeight = FontWeight.SemiBold)
                 if (week.count == 0) {
                     Text("За последние 7 дней новых оценок из «Моей школы» ещё не было.",
-                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f))
+                        fontSize = 13.sp, color = Ink.copy(alpha = 0.75f))
                 } else {
                     Text("${week.count} ${gradesWord(week.count)}", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     week.avg?.let { Text("Средний балл: ${GradeMath.text(it)}") }
@@ -338,7 +338,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                 week.cleanDays?.let { Text("Дней без троек и двоек: $it") }
                 Text(
                     "Учитываются оценки, которые пришли в приложение. У загруженных из файла даты нет.",
-                    fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f)
+                    fontSize = 11.sp, color = Ink.copy(alpha = 0.6f)
                 )
             }
         }
@@ -349,7 +349,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                 val best = streaks.maxByOrNull { it.second }
                 val cur = streaks.maxByOrNull { it.third }
                 if (best == null || best.second == 0) {
-                    Text("Пока нет серий.", color = Color.White.copy(alpha = 0.75f))
+                    Text("Пока нет серий.", color = Ink.copy(alpha = 0.75f))
                 } else {
                     Text("Лучшая серия: ${best.second} подряд (${best.first})")
                     if (cur != null && cur.third > 0) Text("Сейчас идёт: ${cur.third} подряд (${cur.first})")
@@ -394,9 +394,9 @@ private fun SubjectGrades(
                     Text("Оценок по предмету пока нет")
                 } else {
                     Text("Средний балл: ${GradeMath.text(avg)}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Вероятная оценка за триместр: $cur", color = Color.White.copy(alpha = 0.85f))
+                    Text("Вероятная оценка за триместр: $cur", color = Ink.copy(alpha = 0.85f))
                     Text("Правила округления в школе могут отличаться.", fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.6f))
+                        color = Ink.copy(alpha = 0.6f))
                 }
             }
         }
@@ -411,7 +411,7 @@ private fun SubjectGrades(
                         }
                     }
                     Text("Нажми на оценку, чтобы изменить вес или удалить.", fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.6f))
+                        color = Ink.copy(alpha = 0.6f))
                 }
             }
         }
@@ -435,7 +435,7 @@ private fun SubjectGrades(
                 Column(Modifier.weight(1f)) {
                     Text("Строгое округление", fontWeight = FontWeight.SemiBold)
                     Text("Округлять вверх от 0,6, а не от 0,5. Проверь правило своей школы.",
-                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                        fontSize = 13.sp, color = Ink.copy(alpha = 0.7f))
                 }
                 Switch(checked = strict, onCheckedChange = onStrict)
             }
@@ -493,11 +493,11 @@ private fun Bubble(isUser: Boolean, text: String) {
                 .clip(RoundedCornerShape(18.dp))
                 .background(
                     if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                    else Color.White.copy(alpha = 0.12f)
+                    else Ink.copy(alpha = 0.12f)
                 )
                 .padding(12.dp)
         ) {
-            Text(text, color = if (isUser) MaterialTheme.colorScheme.onPrimary else Color.White)
+            Text(text, color = if (isUser) MaterialTheme.colorScheme.onPrimary else Ink)
         }
     }
 }
@@ -626,7 +626,7 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
                 "Nerd AI: копирует вопрос и открывает приложение (нужно установить отдельно). " +
                 "Вставь сообщение и отправь. Не пиши личное: это сторонние сервисы.",
             fontSize = 11.sp,
-            color = Color.White.copy(alpha = 0.6f),
+            color = Ink.copy(alpha = 0.6f),
             modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp)
         )
     }

@@ -80,7 +80,7 @@ fun HomeScreen(onStudy: () -> Unit, onSchedule: () -> Unit, onHelper: () -> Unit
             )
             Text(
                 now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale("ru"))),
-                color = Color.White.copy(alpha = 0.7f)
+                color = Ink.copy(alpha = 0.7f)
             )
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft(0xFF3D7BD9)).padding(18.dp)) {
@@ -128,7 +128,7 @@ private fun Block(title: String, lines: List<String>, empty: String) {
     GlassCard {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            if (lines.isEmpty()) Text(empty, color = Color.White.copy(alpha = 0.7f))
+            if (lines.isEmpty()) Text(empty, color = Ink.copy(alpha = 0.7f))
             lines.take(5).forEach { Expandable("• $it") }
             if (lines.size > 5) Text("и ещё ${lines.size - 5}")
         }

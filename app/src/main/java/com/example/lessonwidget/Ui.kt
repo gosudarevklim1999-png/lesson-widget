@@ -141,10 +141,26 @@ internal val PRESETS = listOf(
 )
 
 @Composable
-fun LessonTheme(accent: Color, content: @Composable () -> Unit) {
+fun LessonTheme(accent: Color, light: Boolean = false, content: @Composable () -> Unit) {
     val base = Color(0xFF12283D)
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        // тёмные значки в строке состояния на светлом фоне
+        (view.context as? android.app.Activity)?.window?.let {
+            androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = light
+        }
+    }
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = if (light) androidx.compose.material3.lightColorScheme(
+            primary = lerp(accent, Color.Black, 0.25f),
+            onPrimary = Color.White,
+            secondary = lerp(accent, Color.Black, 0.25f),
+            secondaryContainer = lerp(Color.White, accent, 0.35f),
+            onSecondaryContainer = Color(0xFF14213D),
+            background = Color(0xFFF3F6FB),
+            surface = Color.White,
+            onSurface = Color(0xFF14213D)
+        ) else darkColorScheme(
             primary = accent,
             onPrimary = if (accent.luminance() > 0.5f) Color(0xFF111111) else Color.White,
             secondary = accent,
@@ -152,7 +168,7 @@ fun LessonTheme(accent: Color, content: @Composable () -> Unit) {
             onSecondaryContainer = Color.White,
             background = Color(0xFF0B1A2B),
             surface = base,
-            onSurface = Color.White
+            onSurface = Ink
         ),
         content = content
     )
@@ -437,6 +453,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     var barH by remember { mutableIntStateOf(0) }
     remember { MascotPrefs.load(ctx) }
     remember { Eco.load(ctx) }
+    remember { ThemeMode.load(ctx) }
     remember { Trial.load(ctx) }
     var showTour by rememberSaveable { mutableStateOf(!Tour.done(ctx)) }
     if (showTour) TourDialog { showTour = false }
@@ -446,9 +463,10 @@ fun AppRoot(onLogout: () -> Unit = {}) {
         while (true) {
             kotlinx.coroutines.delay(30_000)
             hour = java.time.LocalTime.now().hour
+            ThemeMode.hour = hour
         }
     }
-    val night = Eco.isNight(hour)
+    val night = Eco.isNight(hour) && !ThemeMode.light
     var greetingOn by remember { mutableStateOf(store.greeting) }
     var showGreeting by rememberSaveable { mutableStateOf(store.greeting && !MainActivity.skipGreeting) }
     BackHandler(enabled = showHelper) { showHelper = false }
@@ -467,10 +485,13 @@ fun AppRoot(onLogout: () -> Unit = {}) {
         "Ещё" to Icons.Default.Menu
     )
     val theme = BG_THEMES[bg]
-    val target = if (theme.auto) autoBg(accent) else theme.top to theme.bottom
+    // в светлой теме фон бледный, с оттенком выбранного цвета
+    val target = if (ThemeMode.light) lerp(Color.White, Color(accent), 0.08f) to lerp(Color.White, Color(accent), 0.22f)
+        else if (theme.auto) autoBg(accent) else theme.top to theme.bottom
     val top by animateColorAsState(target.first, tween(700), label = "bgTop")
     val bottom by animateColorAsState(target.second, tween(700), label = "bgBottom")
-    val glassStyle = GlassStyle(liquid, glassUi, lerp(bottom, Color.White, 0.5f), lerp(top, bottom, 0.5f))
+    val glassStyle = GlassStyle(liquid, glassUi, lerp(bottom, Color.White, 0.5f),
+        if (ThemeMode.light) Color.White else lerp(top, bottom, 0.5f))
     val dens = LocalDensity.current
     val wallContext = androidx.compose.ui.platform.LocalContext.current
     remember { Wallpaper.load(wallContext) }
@@ -489,17 +510,17 @@ fun AppRoot(onLogout: () -> Unit = {}) {
     val blurMod = if (blurR > 0.dp) Modifier.blur(blurR) else Modifier
 
     CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * appText)) {
-        LessonTheme(accentColor) {
+        LessonTheme(accentColor, ThemeMode.light) {
             CompositionLocalProvider(LocalGlass provides glassStyle, LocalSnowCaps provides (drifts && winter), LocalBackdrop provides backdrop) {
                 Box(
                     Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(top, bottom)))
                         .onSizeChanged { rootSize = it }
-                        .drawBehind { if (backdrop != null) drawContext.canvas.nativeCanvas.drawBitmap(backdrop, 0f, 0f, null)
-                            drawRect(Color.Black.copy(alpha = if (night) maxOf(Eco.dim, 0.6f) else Eco.dim)) }
+                        .drawBehind { if (backdrop != null && !ThemeMode.light) drawContext.canvas.nativeCanvas.drawBitmap(backdrop, 0f, 0f, null)
+                            drawRect(Color.Black.copy(alpha = if (ThemeMode.light) 0f else if (night) maxOf(Eco.dim, 0.6f) else Eco.dim)) }
                 ) {
-                    if (snow && !Eco.on && !night) SeasonOverlay(blurMod)
-                    if (snow && !Eco.on && !night && drifts && winter) {
+                    if (snow && !ThemeMode.light && !Eco.on && !night) SeasonOverlay(blurMod)
+                    if (snow && !ThemeMode.light && !Eco.on && !night && drifts && winter) {
                         SnowDrift(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(blurMod))
                     }
                     if (showGreeting) {
@@ -511,7 +532,7 @@ fun AppRoot(onLogout: () -> Unit = {}) {
                     Scaffold(
                         modifier = blurMod,
                         containerColor = Color.Transparent,
-                        contentColor = Color.White,
+                        contentColor = Ink,
                         bottomBar = {
                             if (liquid) {
                                 LiquidNavBar(
@@ -655,7 +676,7 @@ fun ScheduleScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             DAYS.forEachIndexed { i, name ->
                 val selected = day == i + 1
-                val tint = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.75f)
+                val tint = if (selected) MaterialTheme.colorScheme.primary else Ink.copy(alpha = 0.75f)
                 Column(
                     Modifier.weight(1f).height(34.dp)
                         .clip(RoundedCornerShape(10.dp))
@@ -714,7 +735,7 @@ fun ScheduleScreen(
                                         "${emojiOf(l.subject)}  ${l.subject}",
                                         fontSize = 18.sp, fontWeight = FontWeight.SemiBold
                                     )
-                                    Text(lessonTime(l), color = Color.White.copy(alpha = 0.7f))
+                                    Text(lessonTime(l), color = Ink.copy(alpha = 0.7f))
                                 }
                                 IconButton(onClick = { onChange(lessons - l) }) {
                                     Icon(Icons.Default.Close, contentDescription = "Удалить")
@@ -759,11 +780,11 @@ fun BreakRow(gap: Int, from: Int, to: Int) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Default.Schedule, contentDescription = null,
-            modifier = Modifier.size(18.dp), tint = Color.White.copy(alpha = 0.7f))
+            modifier = Modifier.size(18.dp), tint = Ink.copy(alpha = 0.7f))
         Spacer(Modifier.width(8.dp))
         Text("$title $gap ${minutesWord(gap)}", Modifier.weight(1f),
-            fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
-        Text("${fmt(from)}–${fmt(to)}", fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
+            fontSize = 14.sp, color = Ink.copy(alpha = 0.75f))
+        Text("${fmt(from)}–${fmt(to)}", fontSize = 14.sp, color = Ink.copy(alpha = 0.75f))
     }
 }
 
@@ -886,7 +907,7 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
         Text(
             "Главный цвет красит кнопки, вкладки, переключатели и сам виджет " +
                 "(если не включён свой цвет для каждого урока).",
-            color = Color.White.copy(alpha = 0.7f)
+            color = Ink.copy(alpha = 0.7f)
         )
 
         GlassCard {
@@ -912,7 +933,7 @@ fun ColorsScreen(accent: Int, onAccent: (Int, Boolean) -> Unit) {
                 onDone = { onAccent(colorOf(hsv), true) }
             )
         }
-        Text("Яркость", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+        Text("Яркость", fontSize = 12.sp, color = Ink.copy(alpha = 0.7f))
         Slider(
             value = hsv.third,
             onValueChange = { slide(hsv.copy(third = it), false) },
@@ -1020,7 +1041,7 @@ fun SettingsScreen(
             GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Оформление", fontWeight = FontWeight.SemiBold)
-                    Text("Фон: ${BG_THEMES[bg].name}", color = Color.White.copy(alpha = 0.7f))
+                    Text("Фон: ${BG_THEMES[bg].name}", color = Ink.copy(alpha = 0.7f))
                     BG_THEMES.withIndex().chunked(4).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { (i, t) ->
@@ -1029,8 +1050,8 @@ fun SettingsScreen(
                                     Modifier.size(44.dp).clip(CircleShape)
                                         .background(Brush.verticalGradient(listOf(top, bottom)))
                                         .then(
-                                            if (i == bg) Modifier.border(3.dp, Color.White, CircleShape)
-                                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                            if (i == bg) Modifier.border(3.dp, Ink, CircleShape)
+                                            else Modifier.border(1.dp, Ink.copy(alpha = 0.3f), CircleShape)
                                         )
                                         .clickable { onBg(i) }
                                 )
@@ -1086,7 +1107,7 @@ fun SettingsScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Жидкое стекло", fontWeight = FontWeight.SemiBold)
                             Text("Выключено — обычный плотный фон и обычная нижняя панель. Стекло подстраивается под цвет фона, вкладки становятся плавающей стеклянной панелью",
-                                fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                                fontSize = 12.sp, color = Ink.copy(alpha = 0.7f))
                         }
                         Switch(checked = liquid, onCheckedChange = onLiquid)
                     }
@@ -1131,7 +1152,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Резервная копия", fontWeight = FontWeight.SemiBold)
                     Text("Все данные и настройки в одном файле. Ключ помощника, PDF и фото не входят. Импорт копии заменяет то, что сейчас в приложении.",
-                        color = Color.White.copy(alpha = 0.7f))
+                        color = Ink.copy(alpha = 0.7f))
                     Button(onClick = { exportLauncher.launch("lessonwidget-backup.json") },
                         modifier = Modifier.fillMaxWidth()) { Text("Экспорт") }
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json")) },
@@ -1150,7 +1171,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Дневник+ $version", fontWeight = FontWeight.SemiBold)
                     Text("Новые версии выкладываются на странице релизов GitHub. Нажми, скачай файл и установи.",
-                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                        fontSize = 12.sp, color = Ink.copy(alpha = 0.7f))
                     OutlinedButton(
                         onClick = {
                             try {

@@ -80,7 +80,7 @@ fun LiquidNavBar(
                 .height(64.dp)
                 .refraction(32.dp)
                 .glass(barShape, glass)
-                .border(1.dp, Color.White.copy(alpha = 0.28f), barShape)
+                .border(1.dp, Ink.copy(alpha = 0.28f), barShape)
                 .padding(5.dp)
         ) {
             val itemW = constraints.maxWidth / n.toFloat()
@@ -97,10 +97,10 @@ fun LiquidNavBar(
                     .clip(dropShape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.16f))
+                            listOf(Ink.copy(alpha = 0.34f), Ink.copy(alpha = 0.16f))
                         )
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.38f), dropShape)
+                    .border(1.dp, Ink.copy(alpha = 0.38f), dropShape)
             )
 
             Row(Modifier.fillMaxSize()) {
@@ -111,7 +111,7 @@ fun LiquidNavBar(
                         spring(dampingRatio = 0.6f, stiffness = 400f),
                         label = "navScale"
                     )
-                    val tint = if (sel) Color.White else Color.White.copy(alpha = 0.72f)
+                    val tint = if (sel) Ink else Ink.copy(alpha = 0.72f)
                     Column(
                         Modifier.weight(1f).fillMaxHeight()
                             .clickable(

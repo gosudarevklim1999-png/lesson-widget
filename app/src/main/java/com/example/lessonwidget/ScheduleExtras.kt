@@ -56,7 +56,7 @@ fun ScheduleExtrasCard() {
         Text(
             "Замены на один день, каникулы и пометки, что взять на урок. " +
                 "Основное расписание при этом не меняется.",
-            fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f)
+            fontSize = 12.sp, color = Ink.copy(alpha = 0.7f)
         )
         OutlinedButton(onClick = { dialog = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Замены на день") }
         OutlinedButton(onClick = { dialog = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Каникулы") }

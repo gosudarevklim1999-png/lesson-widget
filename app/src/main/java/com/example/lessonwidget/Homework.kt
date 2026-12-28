@@ -169,7 +169,7 @@ fun HomeworkScreen(lessons: List<Lesson>) {
             item {
                 Text(
                     "Пока заданий нет. Их можно добавить вручную или через «Поделиться» из школьного приложения.",
-                    color = Color.White.copy(alpha = 0.7f)
+                    color = Ink.copy(alpha = 0.7f)
                 )
             }
         }
@@ -185,10 +185,10 @@ fun HomeworkScreen(lessons: List<Lesson>) {
                     Text(
                         task.description,
                         textDecoration = if (task.done) TextDecoration.LineThrough else null,
-                        color = Color.White.copy(alpha = if (task.done) 0.5f else 1f)
+                        color = Ink.copy(alpha = if (task.done) 0.5f else 1f)
                     )
                     if (task.dueDate.isNotBlank()) {
-                        Text("Срок: ${task.dueDate}", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                        Text("Срок: ${task.dueDate}", fontSize = 13.sp, color = Ink.copy(alpha = 0.7f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {

@@ -59,7 +59,7 @@ fun SubjectsDialog(start: String, onClose: () -> Unit) {
     }
 
     Dialog(onDismissRequest = { back() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF101C2E), contentColor = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Paper, contentColor = Ink) {
             Column(
                 Modifier.systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -71,7 +71,7 @@ fun SubjectsDialog(start: String, onClose: () -> Unit) {
                     subjects.forEach { name ->
                         val debts = homework.count { it.subject == name && !it.done }
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF24344D))
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardFill)
                                 .clickable { subject = name }.padding(16.dp)
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -91,7 +91,7 @@ fun SubjectsDialog(start: String, onClose: () -> Unit) {
 private fun SubjectPage(subject: String, grades: List<Grade>, average: String, homework: List<HomeworkTask>) {
     val ctx = LocalContext.current
     var edit by remember { mutableStateOf(false) }
-    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF24344D)).padding(14.dp)
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardFill).padding(14.dp)
 
     Text(subject, fontSize = 28.sp, fontWeight = FontWeight.Bold)
 

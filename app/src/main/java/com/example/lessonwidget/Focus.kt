@@ -101,15 +101,15 @@ fun FocusDialog(onClose: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF101C2E)).systemBarsPadding().padding(16.dp),
+            Modifier.fillMaxSize().background(Paper).systemBarsPadding().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Фокус-таймер", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("Фокус-таймер", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Canvas(Modifier.fillMaxWidth().height(260.dp)) { drawHouse(progress) }
             BuilderHero(active = running && since > 0L, showPile = true)
             if (total == 0L) {
-                Text("Сколько будем делать уроки?", color = Color.White)
+                Text("Сколько будем делать уроки?", color = Ink)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(10, 20, 30).forEach { minutes ->
                         Button(onClick = {
@@ -122,9 +122,9 @@ fun FocusDialog(onClose: () -> Unit) {
                 }
             } else if (!done) {
                 val left = ((total - worked) / 1000L).coerceAtLeast(0L)
-                Text("%d:%02d".format(left / 60, left % 60), color = Color.White, fontSize = 44.sp)
+                Text("%d:%02d".format(left / 60, left % 60), color = Ink, fontSize = 44.sp)
             }
-            if (note.isNotEmpty()) Text(note, color = Color.White)
+            if (note.isNotEmpty()) Text(note, color = Ink)
             TextButton(onClick = onClose) { Text(if (running) "Бросить стройку" else "Закрыть") }
         }
     }
@@ -155,7 +155,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHouse(p: Float)
     if (p >= 1f) {
         drawRect(Color(0xFF8D4A2F), Offset(w * 0.66f, h * 0.18f), Size(w * 0.07f, h * 0.17f))
         for (i in 1..3) {
-            drawCircle(Color.White.copy(alpha = 0.6f), h * 0.02f * i, Offset(w * (0.69f + 0.04f * i), h * (0.18f - 0.045f * i)))
+            drawCircle(Ink.copy(alpha = 0.6f), h * 0.02f * i, Offset(w * (0.69f + 0.04f * i), h * (0.18f - 0.045f * i)))
         }
     }
 }
