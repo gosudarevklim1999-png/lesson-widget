@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -557,7 +558,44 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
                     }
                 }
         ) {
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(
+                Modifier.fillMaxSize().graphicsLayer {
+                    // живые движения поверх обычной походки
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    val t = tSec
+                    val pi = kotlin.math.PI.toFloat()
+                    fun wave(speed: Float) = kotlin.math.sin(t * speed)
+                    when {
+                        walking || dragging -> rotationZ = wave(9f) * 3f
+                        mood == "sleep" -> scaleY = 1f + wave(1.3f) * 0.035f
+                        thinking -> rotationZ = wave(3f) * 8f
+                        mood == "happy" -> {
+                            translationY = -abs(wave(7f)) * 12.dp.toPx()
+                            rotationZ = wave(3.5f) * 6f
+                        }
+                        bubble != null -> {
+                            // кивает, пока говорит
+                            translationY = -abs(wave(6f)) * 4.dp.toPx()
+                            rotationZ = wave(3f) * 3f
+                        }
+                        else -> {
+                            // дышит, а раз в 7 секунд делает один из пяти трюков
+                            scaleY = 1f + wave(2.2f) * 0.025f
+                            val part = (t % 7f) / 1.2f
+                            if (part < 1f) when ((t / 7f).toInt() % 5) {
+                                0 -> rotationY = 360f * part
+                                1 -> rotationZ = kotlin.math.sin(part * pi * 6f) * 11f
+                                2 -> translationY = -abs(kotlin.math.sin(part * pi * 2f)) * 18.dp.toPx()
+                                3 -> rotationZ = kotlin.math.sin(part * pi) * 22f
+                                else -> {
+                                    scaleX = 1f + kotlin.math.sin(part * pi * 2f) * 0.12f
+                                    scaleY = 1f - kotlin.math.sin(part * pi * 2f) * 0.12f
+                                }
+                            }
+                        }
+                    }
+                }
+            ) {
                 // костюм на голову заменяет свою и сезонную шапку
                 val covers = bubble != null && topic in listOf(
                     Topic.SPACE, Topic.MATH, Topic.SPORT, Topic.MUSIC, Topic.FUN, Topic.ANIMALS
