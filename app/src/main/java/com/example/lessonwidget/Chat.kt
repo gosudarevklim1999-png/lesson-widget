@@ -141,7 +141,9 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
             ) {
                 if (waiting) item { Text("Думаю…", color = Ink.copy(alpha = 0.6f)) }
                 items(ChatLog.messages.asReversed()) { (mine, message) ->
-                    Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+                        var board by remember(message) { mutableStateOf(false) }
+                        if (board) BoardDialog("Объяснение", message) { board = false }
                         Text(
                             message,
                             Modifier.fillMaxWidth(0.85f)
@@ -150,6 +152,11 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
                                 .padding(12.dp),
                             color = Ink
                         )
+                        // длинный ответ можно послушать у доски
+                        if (!mine && message.length > 80) TextButton(onClick = {
+                            speaker.stop()
+                            board = true
+                        }) { Text("👨‍🏫 Объяснить у доски") }
                     }
                 }
             }

@@ -203,6 +203,11 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                             if (shown) Text(parts[1].trim())
                             else OutlinedButton(onClick = { shown = true }) { Text("Показать решение") }
                         }
+                        var board by remember { mutableStateOf(false) }
+                        if (board) BoardDialog(title, text) { board = false }
+                        Button(onClick = { board = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("👨‍🏫 Объяснить у доски")
+                        }
                         val note = Note(title, text)
                         TextButton(onClick = {
                             saved = listOf(note) + (saved - note)
