@@ -202,7 +202,6 @@ fun AvatarScreen() {
     ) {
         GlassCard { StreakCard() }
         GlassCard { MascotCard() }
-        GlassCard { GamesCard() }
         Spacer(Modifier.height(120.dp))
     }
 }

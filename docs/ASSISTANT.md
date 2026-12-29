@@ -80,7 +80,7 @@ git push
 | `LiveNotification.kt` | постоянное уведомление, обновление раз в минуту на уроке |
 | `SchoolNotificationService.kt`, `NotifWatch.kt` | чтение уведомлений школьного приложения (пакет `com.codeway.homework`), контроль подключения службы |
 | `Mascot.kt` | аватар: рисование на Canvas (условные координаты 100×120), настроения, наряды, сезоны, прогулка, перенос, голос |
-| `MascotAi.kt`, `MascotMood.kt`, `Games.kt` | вопросы к DeepSeek, настроение по среднему баллу, мини-игры |
+| `MascotAi.kt`, `MascotMood.kt` | вопросы к DeepSeek, настроение по среднему баллу |
 | `Season.kt`, `GradesChart.kt`, `WeekSummary.kt`, `ScheduleExtras.kt`, `SchoolExtras.kt` | сезоны и фон, график, итоги недели, замены/каникулы, кружки/дни рождения/рюкзак |
 | `Updater.kt`, `LiquidNav.kt`, `Homework.kt`, `Helper.kt`, `Account.kt` | обновление, нижняя панель, вкладка ДЗ, помощник без интернета, аккаунты |
 
