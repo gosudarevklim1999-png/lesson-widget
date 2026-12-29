@@ -33,7 +33,7 @@ fun Expandable(text: String) {
             text, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!full) cut = it.hasVisualOverflow }
         )
-        if (cut || full) Text(if (full) "Свернуть" else "Показать полностью…", fontSize = 13.sp, color = Color(0xFF8CC8FF))
+        if (cut || full) Text(if (full) "Свернуть" else "Показать полностью…", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -136,8 +136,8 @@ private fun SubjectPage(subject: String, grades: List<Grade>, average: String, h
                         Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(color),
                         contentAlignment = Alignment.Center
                     ) { Text("${grade.value}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                    Text(date, fontSize = 11.sp)
-                    if (grade.weight > 1) Text("вес ${grade.weight}", fontSize = 11.sp)
+                    Text(date, fontSize = 12.sp)
+                    if (grade.weight > 1) Text("вес ${grade.weight}", fontSize = 12.sp)
                 }
             }
         }

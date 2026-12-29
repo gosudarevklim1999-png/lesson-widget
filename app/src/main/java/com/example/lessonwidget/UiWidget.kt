@@ -274,7 +274,7 @@ private fun WidgetBody(store: ScheduleStore, lessons: List<Lesson>, accent: Int)
                     if (nextPos != 2) {
                         Box(
                             Modifier.weight(1f).fillMaxHeight()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(tc.copy(alpha = 0.16f))
                                 .padding(10.dp)
                         ) {

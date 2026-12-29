@@ -134,7 +134,7 @@ private fun GradesInbox(listening: Boolean, today: List<GradeLogEntry>, onOpenSe
                 Text(
                     "Если на Android 13 и новее переключатель недоступен: Настройки → Приложения → Дневник+ → " +
                         "⋮ → «Разрешить ограниченные настройки», потом включи доступ снова.",
-                    fontSize = 11.sp, color = Ink.copy(alpha = 0.6f)
+                    fontSize = 12.sp, color = Ink.copy(alpha = 0.6f)
                 )
             }
             today.forEach {
@@ -264,10 +264,10 @@ private fun BadgeCard(a: Achievement, modifier: Modifier) {
         Column(Modifier.alpha(if (a.unlocked) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(a.emoji, fontSize = 28.sp)
             Text(a.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(a.hint, fontSize = 11.sp, color = Ink.copy(alpha = 0.75f))
+            Text(a.hint, fontSize = 12.sp, color = Ink.copy(alpha = 0.75f))
             Text(
                 if (a.unlocked) "✓ получено · +${a.xp} XP" else "${a.progress} · +${a.xp} XP",
-                fontSize = 11.sp, color = Ink.copy(alpha = 0.85f)
+                fontSize = 12.sp, color = Ink.copy(alpha = 0.85f)
             )
         }
     }
@@ -316,7 +316,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                 Text(
                     "Оценки +$gradesXp · Значки +$badgesXp · Дни в приложении +$visitXp (заходов: ${visits.days}, " +
                         "лучшая серия: ${visits.best})",
-                    fontSize = 11.sp, color = Ink.copy(alpha = 0.6f)
+                    fontSize = 12.sp, color = Ink.copy(alpha = 0.6f)
                 )
             }
         }
@@ -338,7 +338,7 @@ private fun AchievementsView(all: Map<String, List<Grade>>, visits: Visits) {
                 week.cleanDays?.let { Text("Дней без троек и двоек: $it") }
                 Text(
                     "Учитываются оценки, которые пришли в приложение. У загруженных из файла даты нет.",
-                    fontSize = 11.sp, color = Ink.copy(alpha = 0.6f)
+                    fontSize = 12.sp, color = Ink.copy(alpha = 0.6f)
                 )
             }
         }
@@ -395,7 +395,7 @@ private fun SubjectGrades(
                 } else {
                     Text("Средний балл: ${GradeMath.text(avg)}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Вероятная оценка за триместр: $cur", color = Ink.copy(alpha = 0.85f))
-                    Text("Правила округления в школе могут отличаться.", fontSize = 11.sp,
+                    Text("Правила округления в школе могут отличаться.", fontSize = 12.sp,
                         color = Ink.copy(alpha = 0.6f))
                 }
             }
@@ -410,7 +410,7 @@ private fun SubjectGrades(
                             row.forEach { (i, g) -> GradeChip(g) { editing = i } }
                         }
                     }
-                    Text("Нажми на оценку, чтобы изменить вес или удалить.", fontSize = 11.sp,
+                    Text("Нажми на оценку, чтобы изменить вес или удалить.", fontSize = 12.sp,
                         color = Ink.copy(alpha = 0.6f))
                 }
             }
@@ -490,7 +490,7 @@ private fun Bubble(isUser: Boolean, text: String) {
     Box(Modifier.fillMaxWidth(), contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart) {
         Box(
             Modifier.widthIn(max = 300.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(
                     if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
                     else Ink.copy(alpha = 0.12f)
@@ -625,7 +625,7 @@ fun HelperScreen(lessons: List<Lesson>, onClose: () -> Unit) {
             "DeepSeek: копирует вопрос (и расписание, если включено) и открывает чат. " +
                 "Nerd AI: копирует вопрос и открывает приложение (нужно установить отдельно). " +
                 "Вставь сообщение и отправь. Не пиши личное: это сторонние сервисы.",
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = Ink.copy(alpha = 0.6f),
             modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp)
         )

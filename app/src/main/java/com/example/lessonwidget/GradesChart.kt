@@ -189,8 +189,8 @@ private fun GradeLine(list: List<Grade>) {
             drawCircle(Ink, 4.dp.toPx(), Offset(x(n - 1), y(running[n - 1])))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("● оценки", fontSize = 11.sp, color = Color(0xFF9BE15D))
-            Text("━ средний балл сейчас ${GradeMath.text(running.last().toDouble())}", fontSize = 11.sp, color = Ink.copy(alpha = 0.85f))
+            Text("● оценки", fontSize = 12.sp, color = Color(0xFF9BE15D))
+            Text("━ средний балл сейчас ${GradeMath.text(running.last().toDouble())}", fontSize = 12.sp, color = Ink.copy(alpha = 0.85f))
         }
     }
 }

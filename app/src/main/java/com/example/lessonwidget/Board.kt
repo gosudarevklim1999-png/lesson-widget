@@ -84,9 +84,9 @@ fun BoardDialog(title: String, text: String, onClose: () -> Unit) {
                 }
                 Column(
                     Modifier.fillMaxWidth().weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(Color(0xFF1F4D3A))
-                        .border(8.dp, Color(0xFF8B5A2B), RoundedCornerShape(16.dp))
+                        .border(8.dp, Color(0xFF8B5A2B), RoundedCornerShape(20.dp))
                         .padding(22.dp)
                         .verticalScroll(rememberScrollState())
                 ) {

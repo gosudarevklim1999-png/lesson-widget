@@ -147,7 +147,7 @@ fun ChatDialog(first: String? = null, onClose: () -> Unit) {
                         Text(
                             message,
                             Modifier.fillMaxWidth(0.85f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(if (mine) (if (ThemeMode.light) Color(0xFFC9DDFF) else Color(0xFF2F6FDB)) else CardFill)
                                 .padding(12.dp),
                             color = Ink

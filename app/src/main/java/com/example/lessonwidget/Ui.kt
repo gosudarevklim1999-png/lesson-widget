@@ -299,7 +299,7 @@ fun GlassCard(modifier: Modifier = Modifier, snowSeed: Int? = null, content: @Co
             .fillMaxWidth()
             .then(if (caps) Modifier.snowCap(snowSeed ?: 0) else Modifier)
             .refraction()
-            .glass(RoundedCornerShape(22.dp), LocalGlass.current)
+            .glass(RoundedCornerShape(20.dp), LocalGlass.current)
             .padding(14.dp)
     ) { content() }
 }
