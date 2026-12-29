@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -87,6 +88,7 @@ fun SubjectsDialog(start: String, onClose: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SubjectPage(subject: String, grades: List<Grade>, average: String, homework: List<HomeworkTask>) {
     val ctx = LocalContext.current
@@ -96,25 +98,48 @@ private fun SubjectPage(subject: String, grades: List<Grade>, average: String, h
     Text(subject, fontSize = 28.sp, fontWeight = FontWeight.Bold)
 
     Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("👩‍🏫 Учитель", fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("👩‍🏫 Учитель", fontSize = 13.sp)
+                if (!edit) Text(Teachers.text(ctx, "n_$subject").ifBlank { "Имя не указано" }, fontSize = 18.sp)
+            }
+            TextButton(onClick = { edit = !edit }) { Text(if (edit) "Готово" else "✏️ Изменить") }
+        }
         if (edit) TeacherEditor(subject)
         else {
-            Text(Teachers.text(ctx, "n_$subject").ifBlank { "Имя не указано" }, fontSize = 18.sp)
             val traits = Teachers.set(ctx, "t_$subject")
             if (traits.isNotEmpty()) Text("Характер: " + traits.joinToString(", "))
         }
-        TextButton(onClick = { edit = !edit }) { Text(if (edit) "Готово" else "✏️ Изменить") }
     }
 
-    Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("⭐ Оценки, средний $average", fontWeight = FontWeight.Bold)
+    Column(card, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("⭐ Оценки", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            if (grades.isNotEmpty()) Text("средний ", fontSize = 13.sp)
+            if (grades.isNotEmpty()) Text(average, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        }
         if (grades.isEmpty()) Text("Пока нет.")
         val format = DateTimeFormatter.ofPattern("dd.MM")
-        grades.sortedByDescending { it.time }.forEach { grade ->
-            val date = if (grade.time > 0) {
-                Instant.ofEpochMilli(grade.time).atZone(ZoneId.systemDefault()).toLocalDate().format(format)
-            } else ""
-            Text("${grade.value}   $date" + if (grade.weight > 1) "   вес ${grade.weight}" else "")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            grades.sortedByDescending { it.time }.forEach { grade ->
+                val date = if (grade.time > 0) {
+                    Instant.ofEpochMilli(grade.time).atZone(ZoneId.systemDefault()).toLocalDate().format(format)
+                } else ""
+                val color = when {
+                    grade.value >= 5 -> Color(0xFF2E7D32)
+                    grade.value == 4 -> Color(0xFF1565C0)
+                    grade.value == 3 -> Color(0xFFA85800)
+                    else -> Color(0xFFC62828)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(color),
+                        contentAlignment = Alignment.Center
+                    ) { Text("${grade.value}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    Text(date, fontSize = 11.sp)
+                    if (grade.weight > 1) Text("вес ${grade.weight}", fontSize = 11.sp)
+                }
+            }
         }
     }
 
