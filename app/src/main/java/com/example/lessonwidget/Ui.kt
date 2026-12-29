@@ -737,7 +737,14 @@ fun ScheduleScreen(
                                     )
                                     Text(lessonTime(l), color = Ink.copy(alpha = 0.7f))
                                 }
-                                IconButton(onClick = { onChange(lessons - l) }) {
+                                var confirm by remember(l) { mutableStateOf(false) }
+                                if (confirm) androidx.compose.material3.AlertDialog(
+                                    onDismissRequest = { confirm = false },
+                                    title = { Text("Удалить урок «${l.subject}»?") },
+                                    confirmButton = { TextButton(onClick = { confirm = false; onChange(lessons - l) }) { Text("Удалить") } },
+                                    dismissButton = { TextButton(onClick = { confirm = false }) { Text("Оставить") } }
+                                )
+                                IconButton(onClick = { confirm = true }) {
                                     Icon(Icons.Default.Close, contentDescription = "Удалить")
                                 }
                             }

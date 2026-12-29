@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.lessonwidget
 
 import android.content.Context
@@ -165,25 +167,21 @@ fun TeacherEditor(subject: String) {
     var wants by remember { mutableStateOf(Teachers.set(ctx, "g_$subject")) }
 
     Text("Какой у учителя характер? (до 3)", fontWeight = FontWeight.SemiBold)
-    TYPES.map { it.trait }.chunked(2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEach { trait ->
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TYPES.map { it.trait }.forEach { trait ->
                 FilterChip(trait in traits, {
                     traits = if (trait in traits) traits - trait else if (traits.size < 3) traits + trait else traits
                     Teachers.save(ctx, "t_$subject", traits)
                 }, label = { Text(trait) })
-            }
         }
     }
     Text("За что ставит оценки?", fontWeight = FontWeight.SemiBold)
-    GRADES_FOR.chunked(2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEach { item ->
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GRADES_FOR.forEach { item ->
                 FilterChip(item in wants, {
                     wants = if (item in wants) wants - item else wants + item
                     Teachers.save(ctx, "g_$subject", wants)
                 }, label = { Text(item) })
-            }
         }
     }
     val chosen = TYPES.filter { it.trait in traits }

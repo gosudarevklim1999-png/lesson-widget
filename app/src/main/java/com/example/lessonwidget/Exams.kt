@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.lessonwidget
 
 import android.app.DatePickerDialog
@@ -121,9 +123,8 @@ fun ExamsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                 }
                 HorizontalDivider()
                 Text("Добавить: выберите предмет, потом дату.")
-                lessons.map { it.subject }.distinct().sorted().chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { s -> FilterChip(subject == s, { subject = s }, label = { Text(s) }) }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lessons.map { it.subject }.distinct().sorted().forEach { s -> FilterChip(subject == s, { subject = s }, label = { Text(s) })
                     }
                 }
                 Button(enabled = subject.isNotEmpty(), onClick = {

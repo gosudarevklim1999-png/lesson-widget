@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.lessonwidget
 
 import android.content.Context
@@ -121,9 +123,8 @@ fun MaterialsDialog(lessons: List<Lesson>, onClose: () -> Unit) {
                         }
                     }
                 } else {
-                    lessons.map { it.subject }.distinct().sorted().chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { s -> FilterChip(subject == s, { subject = s; topics = emptyList() }, label = { Text(s) }) }
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        lessons.map { it.subject }.distinct().sorted().forEach { s -> FilterChip(subject == s, { subject = s; topics = emptyList() }, label = { Text(s) })
                         }
                     }
                     OutlinedTextField(subject, { subject = it }, label = { Text("Предмет") }, singleLine = true,

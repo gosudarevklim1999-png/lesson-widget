@@ -83,8 +83,8 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
                 listOf(
                     average to "средний балл",
                     "$debts" to "долгов",
-                    (exam?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), it.date).toString() } ?: "—") to
-                        "дней до КР"
+                    (exam?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), it.date).let { d -> if (d == 0L) "сегодня" else d.toString() } } ?: "—") to
+                        (if (exam?.date == java.time.LocalDate.now()) "контрольная" else "дней до КР")
                 )
             )
             Tiles(
@@ -160,7 +160,7 @@ fun MoreScreen(
             }
             Tiles(
                 listOf(
-                    Tile("🙂", "Аватар", "Наряды, комната, игры", 0xFFD96C9E) { page = 1 },
+                    Tile("🙂", "Аватар", "Наряды и комната", 0xFFD96C9E) { page = 1 },
                     Tile("🎨", "Оформление", "Цвета и виджеты", 0xFF7B5BD6) { page = 2 },
                     Tile("⚙️", "Настройки", "Помощник, уведомления, копия", 0xFF5C6B8A) { page = 3 },
                     Tile("🎓", "Обучение", "Что где лежит", 0xFF2E9E6B) { tour = true }
