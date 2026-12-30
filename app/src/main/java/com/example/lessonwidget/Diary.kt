@@ -142,6 +142,13 @@ private fun marks(node: Any?, subject: String, date: LocalDate?, strict: Boolean
     node.keys().forEach { marks(node.opt(it), name, day, strict, out) }
 }
 
+/** Начало текущего триместра. Даты известны только на 2026/27 учебный год, в другие годы не отсеиваем. */
+private fun periodStart(today: LocalDate): LocalDate {
+    if (today < LocalDate.of(2026, 9, 1) || today > LocalDate.of(2027, 8, 31)) return LocalDate.MIN
+    return listOf(LocalDate.of(2027, 2, 22), LocalDate.of(2026, 11, 23), LocalDate.of(2026, 9, 1))
+        .first { it <= today }
+}
+
 /** Добавляет оценки, которых ещё нет: уже пришедшие из уведомлений не повторяются. */
 private fun addMarks(c: Context, found: Collection<Mark>): Int {
     val store = ScheduleStore(c)
@@ -149,15 +156,18 @@ private fun addMarks(c: Context, found: Collection<Mark>): Int {
     val zone = ZoneId.systemDefault()
     val free = store.grades().mapValues { it.value.toMutableList() }
     var added = 0
-    found.forEach { m ->
+    val start = periodStart(LocalDate.now())
+    found.filter { it.date >= start }.forEach { m ->
         val subject = SubjectMatch.resolve(m.subject, subjects)
         val list = free[subject]
         val same = list?.indexOfFirst {
             it.value == m.value && it.time > 0 &&
                 abs(ChronoUnit.DAYS.between(Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate(), m.date)) <= 3
         } ?: -1
-        if (same >= 0) {
-            list?.removeAt(same) // эта оценка уже есть
+        // оценку без даты (внесённую раньше) тоже считаем уже имеющейся
+        val match = if (same >= 0) same else list?.indexOfFirst { it.value == m.value && it.time <= 0 } ?: -1
+        if (match >= 0) {
+            list?.removeAt(match) // эта оценка уже есть
         } else {
             store.addGrade(subject, m.value, m.weight, m.date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
             added++
