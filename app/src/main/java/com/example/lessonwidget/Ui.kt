@@ -191,7 +191,7 @@ internal fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
         .drawBehind {
             drawRect(
                 Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                    listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
                     startY = 0f, endY = minOf(size.height * 0.5f, 56.dp.toPx())
                 )
             )
@@ -202,15 +202,30 @@ internal fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
                 )
             )
         }
+        // косой блик из левого верхнего угла, главный признак стекла
+        .drawBehind {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(size.width * 0.12f, 0f), radius = (size.width * 0.6f).coerceAtLeast(1f)
+                )
+            )
+            drawRect(
+                Brush.radialGradient(
+                    listOf(light.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(size.width * 0.95f, size.height), radius = (size.width * 0.5f).coerceAtLeast(1f)
+                )
+            )
+        }
         // одна тонкая кромка: ярче сверху слева, еле заметна в середине
         .border(
-            1.dp,
+            1.5.dp,
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.55f),
-                    light.copy(alpha = 0.10f),
-                    light.copy(alpha = 0.06f),
-                    Color.White.copy(alpha = 0.28f)
+                    Color.White.copy(alpha = 0.90f),
+                    light.copy(alpha = 0.16f),
+                    light.copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.55f)
                 )
             ),
             shape
