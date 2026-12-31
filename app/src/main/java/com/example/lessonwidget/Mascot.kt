@@ -200,12 +200,7 @@ object MascotEvents {
         pending = null
     }
 
-    fun textFor(value: Int, subject: String): String = when (value) {
-        5 -> "Ура! Пятёрка по предмету «$subject»!"
-        4 -> "Четвёрка по предмету «$subject». Отлично!"
-        3 -> "Тройка по предмету «$subject». Ничего, в следующий раз получится!"
-        else -> "Двойка по предмету «$subject». Не переживай, вместе разберёмся!"
-    }
+    fun textFor(value: Int, subject: String): String = Characters.grade(value, subject)
 }
 
 private fun isNightNow(): Boolean {
@@ -351,7 +346,10 @@ fun MascotLayer(lessons: List<Lesson>, barHeightPx: Int, liquid: Boolean, onHelp
         val sink = with(density) { (if (liquid) 6.dp else 3.dp).toPx() }
         val lift = with(density) { 22.dp.toPx() }
 
-        LaunchedEffect(Unit) { MascotEvents.restore(ctx) }
+        LaunchedEffect(Unit) {
+            MascotEvents.restore(ctx)
+            Characters.remindExam(ctx)
+        }
 
         // день рождения: аватар напоминает и подсказывает поздравление
         LaunchedEffect(Unit) {

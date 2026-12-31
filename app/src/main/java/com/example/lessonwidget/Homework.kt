@@ -193,6 +193,7 @@ fun HomeworkScreen(lessons: List<Lesson>) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             if (!task.done) Coins.reward(coinsContext, "h:${task.id}", 3)
+                            if (!task.done) Characters.homeworkDone(coinsContext, task.subject)
                             update(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it })
                         }) { Text(if (task.done) "Вернуть" else "Выполнено") }
                         var help by remember { mutableStateOf(false) }
