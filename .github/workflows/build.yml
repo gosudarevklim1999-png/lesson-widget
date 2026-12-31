@@ -40,6 +40,8 @@ jobs:
           name: LessonWidget-release-apk
           path: app/build/outputs/apk/release/*.apk
       - name: Publish release
+        # пробные ветки только собирают APK: приложение обновляется лишь из main
+        if: github.ref_name == 'main' || github.ref_name == 'master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
