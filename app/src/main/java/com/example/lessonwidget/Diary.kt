@@ -342,16 +342,10 @@ fun DiaryDialog(onClose: () -> Unit) {
     }
 }
 
-/** Оценки из дневника всегда записаны ровно на 12:00:00, так их и отличаем. */
-fun removeDiaryGrades(c: Context) {
+/** Удаляет все оценки по всем предметам, чтобы загрузить их из дневника заново. */
+fun removeAllGrades(c: Context) {
     val store = ScheduleStore(c)
-    val zone = ZoneId.systemDefault()
     store.grades().forEach { (subject, list) ->
-        for (i in list.indices.reversed()) {
-            val time = list[i].time
-            if (time <= 0) continue
-            val at = Instant.ofEpochMilli(time).atZone(zone).toLocalTime()
-            if (at.hour == 12 && at.minute == 0 && at.second == 0 && time % 1000 == 0L) store.removeGrade(subject, i)
-        }
+        for (i in list.indices.reversed()) store.removeGrade(subject, i)
     }
 }

@@ -121,11 +121,11 @@ fun StudyScreen(store: ScheduleStore, lessons: List<Lesson>, start: Int) {
                         Button(onClick = { diary = true }) { Text("📥 Из дневника") }
                         TextButton(onClick = {
                             if (confirm) {
-                                removeDiaryGrades(context)
+                                removeAllGrades(context)
                                 reload++
                             }
                             confirm = !confirm
-                        }) { Text(if (confirm) "Точно убрать?" else "🧹 Убрать") }
+                        }) { Text(if (confirm) "Удалить ВСЕ оценки?" else "🧹 Очистить") }
                     }
                     // после загрузки экран перечитывает оценки
                     Box(Modifier.weight(1f)) { key(reload) { GradesScreen(store, lessons) } }
