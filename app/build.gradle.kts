@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.lessonwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 91
-        versionName = "3.63"
+        versionCode = 92
+        versionName = "3.64"
         // только процессоры телефонов: иначе APK сильно растёт
         ndk { abiFilters += listOf("arm64-v8a") }
     }

@@ -187,37 +187,24 @@ val LocalSnowCaps = compositionLocalOf { true }
 internal fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
     val light = lerp(tint, Color.White, 0.7f)
     return this
+        // мягкий свет по верхнему краю, как на настоящем стекле
         .drawBehind {
-            val r = (size.width * 0.55f).coerceAtLeast(1f)
             drawRect(
-                Brush.radialGradient(
-                    listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(size.width * 0.12f, 0f), radius = r
-                )
-            )
-            drawRect(
-                Brush.radialGradient(
-                    listOf(light.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width * 0.95f, size.height), radius = r
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                    startY = 0f, endY = minOf(size.height * 0.5f, 56.dp.toPx())
                 )
             )
         }
-        // широкая мягкая кромка даёт ощущение толщины стекла
+        // одна тонкая кромка: ярче сверху слева, еле заметна в середине
         .border(
-            5.dp,
-            Brush.linearGradient(
-                listOf(light.copy(alpha = 0.22f), Color.Transparent, light.copy(alpha = 0.16f))
-            ),
-            shape
-        )
-        .border(
-            1.4.dp,
+            1.dp,
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.95f),
-                    light.copy(alpha = 0.15f),
-                    light.copy(alpha = 0.05f),
-                    Color.White.copy(alpha = 0.70f)
+                    Color.White.copy(alpha = 0.55f),
+                    light.copy(alpha = 0.10f),
+                    light.copy(alpha = 0.06f),
+                    Color.White.copy(alpha = 0.28f)
                 )
             ),
             shape
@@ -234,7 +221,8 @@ fun Modifier.glass(shape: Shape, g: GlassStyle): Modifier {
     }
     return this
         .clip(shape)
-        .background(g.base.copy(alpha = 0.22f))
+        // подложка плотнее, чтобы снег не мешал читать текст
+        .background(g.base.copy(alpha = 0.45f))
         .background(
             Brush.linearGradient(
                 listOf(
