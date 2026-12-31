@@ -1,5 +1,11 @@
 package com.example.lessonwidget
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,6 +30,20 @@ fun soft(color: Long) = Brush.linearGradient(
     listOf(Color(color), androidx.compose.ui.graphics.lerp(Color(color), Color.Black, 0.45f))
 )
 
+/** Цветное стекло: блик, тонкая кромка и плавное «проседание» под пальцем. */
+@Composable
+fun Modifier.pressGlass(shape: Shape, fill: Brush, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clip(shape)
+        .background(fill)
+        .sheen(shape)
+        .clickable(source, LocalIndication.current, onClick = onClick)
+}
+
 /** Крупные цветные плитки по две в ряд; одинокая занимает всю ширину. */
 @Composable
 fun Tiles(tiles: List<Tile>) {
@@ -32,9 +52,7 @@ fun Tiles(tiles: List<Tile>) {
             pair.forEach { tile ->
                 Column(
                     Modifier.weight(1f).fillMaxHeight().heightIn(min = 132.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(soft(tile.color))
-                        .clickable { tile.open() }
+                        .pressGlass(RoundedCornerShape(20.dp), soft(tile.color)) { tile.open() }
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {

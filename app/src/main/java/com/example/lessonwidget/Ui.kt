@@ -195,6 +195,12 @@ internal fun Modifier.sheen(shape: Shape, tint: Color = Color.White): Modifier {
                     startY = 0f, endY = minOf(size.height * 0.5f, 56.dp.toPx())
                 )
             )
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.12f)),
+                    startY = size.height - minOf(size.height * 0.4f, 40.dp.toPx()), endY = size.height
+                )
+            )
         }
         // одна тонкая кромка: ярче сверху слева, еле заметна в середине
         .border(
