@@ -230,7 +230,7 @@ private fun Modifier.lens(backdrop: Bitmap, round: Dp): Modifier {
             shader.setFloatUniform("origin", origin.x, origin.y)
             shader.setFloatUniform("radius", corner)
             shader.setFloatUniform("edge", 16f * density)
-            shader.setFloatUniform("depth", 26f * density)
+            shader.setFloatUniform("depth", 7f * density)
             paint.shader = null
             paint.shader = shader
             drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, paint) }
