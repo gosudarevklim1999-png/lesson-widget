@@ -212,7 +212,13 @@ private fun Modifier.lens(backdrop: Bitmap, round: Dp): Modifier {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val shader = remember(backdrop) {
         RuntimeShader(LENS).apply {
-            setInputShader("bg", BitmapShader(backdrop, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
+            val soft = BlurredBackdrop.of(backdrop)
+            val bg = BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            bg.filterMode = BitmapShader.FILTER_MODE_LINEAR
+            bg.setLocalMatrix(android.graphics.Matrix().apply {
+                setScale(backdrop.width.toFloat() / soft.width, backdrop.height.toFloat() / soft.height)
+            })
+            setInputShader("bg", bg)
         }
     }
     val paint = remember { Paint() }
@@ -224,7 +230,7 @@ private fun Modifier.lens(backdrop: Bitmap, round: Dp): Modifier {
             shader.setFloatUniform("origin", origin.x, origin.y)
             shader.setFloatUniform("radius", corner)
             shader.setFloatUniform("edge", 16f * density)
-            shader.setFloatUniform("depth", 26f * density)
+            shader.setFloatUniform("depth", 7f * density)
             paint.shader = null
             paint.shader = shader
             drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, paint) }

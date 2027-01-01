@@ -303,14 +303,13 @@ private fun Modifier.snowCap(seed: Int): Modifier = this.drawWithCache {
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, snowSeed: Int? = null, content: @Composable () -> Unit) {
     val caps = LocalSnowCaps.current && snowSeed != null
-    Box(
+    LiquidGlassSurface(
         modifier
             .fillMaxWidth()
             .then(if (caps) Modifier.snowCap(snowSeed ?: 0) else Modifier)
-            .refraction()
-            .glass(RoundedCornerShape(20.dp), LocalGlass.current)
-            .padding(14.dp)
-    ) { content() }
+    ) {
+        Box(Modifier.padding(14.dp)) { content() }
+    }
 }
 
 /** Сугроб внизу экрана. */
