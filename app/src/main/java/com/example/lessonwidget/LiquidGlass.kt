@@ -27,7 +27,7 @@ fun LiquidGlassSurface(modifier: Modifier = Modifier, corner: Dp = 20.dp, conten
 }
 
 /** Мягкая тень только снаружи: под прозрачным стеклом она не проступает тёмным пятном. */
-private fun Modifier.outerShadow(corner: Dp): Modifier = drawBehind {
+internal fun Modifier.outerShadow(corner: Dp): Modifier = drawBehind {
     val step = 1.5.dp.toPx()
     for (i in 1..4) {
         val grow = step * i - step / 2

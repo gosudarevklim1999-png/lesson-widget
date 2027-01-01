@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +79,7 @@ fun LiquidNavBar(
         BoxWithConstraints(
             Modifier.fillMaxWidth()
                 .height(64.dp)
+                .outerShadow(32.dp)
                 .refraction(32.dp)
                 .glass(barShape, glass)
                 .border(1.dp, Ink.copy(alpha = 0.28f), barShape)
@@ -100,14 +102,16 @@ fun LiquidNavBar(
                             listOf(Ink.copy(alpha = 0.34f), Ink.copy(alpha = 0.16f))
                         )
                     )
-                    .border(1.dp, Ink.copy(alpha = 0.38f), dropShape)
+                    .sheen(dropShape)
             )
 
             Row(Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { i, (title, icon) ->
                     val sel = i == selected
+                    val source = remember { MutableInteractionSource() }
+                    val pressed by source.collectIsPressedAsState()
                     val scale by animateFloatAsState(
-                        if (sel) 1.14f else 1f,
+                        if (pressed) 0.9f else if (sel) 1.14f else 1f,
                         spring(dampingRatio = 0.6f, stiffness = 400f),
                         label = "navScale"
                     )
@@ -115,7 +119,7 @@ fun LiquidNavBar(
                     Column(
                         Modifier.weight(1f).fillMaxHeight()
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = source,
                                 indication = null
                             ) { onSelect(i) },
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -126,7 +130,7 @@ fun LiquidNavBar(
                             modifier = Modifier.size(24.dp).scale(scale)
                         )
                         Text(
-                            title, fontSize = 9.sp, color = tint,
+                            title, fontSize = 11.sp, color = tint,
                             fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Clip
                         )
